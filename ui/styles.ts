@@ -1,0 +1,43 @@
+import { StyleSheet } from 'react-native';
+
+export const colors = {
+  ink: '#15263b', muted: '#66778b', accent: '#145d55', accentSoft: '#e5f4ed',
+  background: '#f4f6f7', surface: '#ffffff', border: '#d9e3e3', warm: '#f8ead2',
+};
+
+export const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1 },
+  content: { padding: 18, paddingBottom: 36, gap: 14, maxWidth: 700, width: '100%', alignSelf: 'center' },
+  header: { backgroundColor: colors.accent, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18, gap: 4 },
+  headerEyebrow: { color: '#b5e3d3', fontSize: 11, fontWeight: '700', letterSpacing: 1.6 },
+  headerTitle: { color: '#ffffff', fontWeight: '800', fontSize: 24 },
+  headerSubtitle: { color: '#d9eee8', fontSize: 13 },
+  intro: { paddingVertical: 20, gap: 8 },
+  eyebrow: { color: colors.accent, fontWeight: '800', letterSpacing: 1, fontSize: 11, textTransform: 'uppercase' },
+  title: { color: colors.ink, fontSize: 26, fontWeight: '800' },
+  sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800' },
+  body: { color: colors.ink, lineHeight: 21 },
+  muted: { color: colors.muted, lineHeight: 20 },
+  card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  grow: { flex: 1 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  nav: { paddingHorizontal: 14, paddingVertical: 8, gap: 8 },
+  list: { gap: 8 },
+  divider: { height: 1, backgroundColor: colors.border },
+  statValue: { color: colors.accent, fontSize: 24, fontWeight: '800' },
+  value: { color: colors.ink, fontWeight: '700' },
+  rank: { color: colors.accent, fontSize: 17, fontWeight: '800', minWidth: 34 },
+  badge: { alignSelf: 'flex-start', backgroundColor: colors.accentSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
+  badgeText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+  heroBadge: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  error: { borderColor: '#c85252', backgroundColor: '#fff2f1' },
+  errorText: { color: '#9b2929' },
+  matchRow: { paddingVertical: 5, flexDirection: 'row', gap: 10, alignItems: 'center' },
+  winner: { color: colors.accent, fontWeight: '800' },
+  button: { borderRadius: 10 },
+  buttonContent: { minHeight: 46 },
+});

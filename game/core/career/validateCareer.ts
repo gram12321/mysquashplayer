@@ -1,0 +1,143 @@
+import {
+  COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
+  HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_SKILL_MAX, NPC_SKILL_MIN,
+} from '../players/PlayerConstants';
+import { GAMES_TO_WIN, POINTS_TO_WIN_GAME } from '../matches/MatchConstants';
+import { PLACEMENT_POINTS } from '../rankings/RankingConstants';
+import type { Placement } from '../rankings/RankingTypes';
+import { EVENT_WEEKS, FIELD_SIZE, SEED_ORDER } from '../tournaments/TournamentConstants';
+import { createSeason } from '../tournaments/tournamentOperations';
+import { WEEKS_PER_SEASON } from './CareerConstants';
+import type { Career } from './CareerTypes';
+
+function assert(condition: unknown): asserts condition {
+  if (!condition) throw new Error('The saved career is invalid or incompatible.');
+}
+function record(value: unknown): asserts value is Record<string, unknown> {
+  assert(typeof value === 'object' && value !== null && !Array.isArray(value));
+}
+function whole(value: unknown, min: number, max: number): asserts value is number {
+  assert(typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max);
+}
+function text(value: unknown): asserts value is string {
+  assert(typeof value === 'string' && value.trim().length > 0 && value.length <= 100);
+}
+function array(value: unknown): asserts value is unknown[] { assert(Array.isArray(value)); }
+function playerId(value: unknown, ids: Set<string>): asserts value is string {
+  text(value); assert(ids.has(value));
+}
+
+/** Validate the entire current persisted shape and its cross-domain relationships. */
+export function validateCareer(value: unknown): Career {
+  record(value);
+  whole(value.season, 1, 100000);
+  whole(value.week, 1, WEEKS_PER_SEASON);
+  whole(value.absoluteWeek, 1, Number.MAX_SAFE_INTEGER);
+  assert(value.absoluteWeek === (value.season - 1) * WEEKS_PER_SEASON + value.week);
+  assert((EVENT_WEEKS as readonly number[]).includes(value.week));
+  whole(value.randomState, 1, 0xffffffff);
+  text(value.heroId);
+  array(value.players); assert(value.players.length === NPC_COUNT + 1);
+  const ids = new Set<string>();
+  let heroes = 0;
+  for (const player of value.players) {
+    record(player); text(player.id); assert(!ids.has(player.id)); ids.add(player.id);
+    text(player.name); assert(player.name.length <= 60);
+    assert(typeof player.country === 'string' && (COUNTRIES as readonly string[]).includes(player.country));
+    assert(typeof player.isHero === 'boolean');
+    if (player.isHero) { heroes++; assert(player.id === value.heroId); }
+    const ageMin = player.isHero ? HERO_AGE_MIN : NPC_AGE_MIN;
+    const ageMax = player.isHero ? HERO_AGE_MAX : NPC_AGE_MAX;
+    whole(player.age, ageMin + value.season - 1, ageMax + value.season - 1);
+    record(player.skills);
+    const skillMin = player.isHero ? HERO_SKILL_MIN : NPC_SKILL_MIN;
+    const skillMax = player.isHero ? HERO_SKILL_MAX : NPC_SKILL_MAX;
+    whole(player.skills.technical, skillMin, skillMax);
+    whole(player.skills.physical, skillMin, skillMax);
+    whole(player.skills.mental, skillMin, skillMax);
+    if (player.isHero) assert(player.skills.technical + player.skills.physical + player.skills.mental === HERO_SKILL_TOTAL);
+  }
+  assert(heroes === 1 && ids.has(value.heroId));
+  array(value.tournaments);
+  assert(value.tournaments.length === value.season * EVENT_WEEKS.length);
+  for (let eventIndex = 0; eventIndex < value.tournaments.length; eventIndex++) {
+    const tournament = value.tournaments[eventIndex]; record(tournament);
+    const season = Math.floor(eventIndex / EVENT_WEEKS.length) + 1;
+    const template = createSeason(season)[eventIndex % EVENT_WEEKS.length];
+    assert(tournament.id === template.id && tournament.name === template.name && tournament.country === template.country
+      && tournament.city === template.city && tournament.week === template.week && tournament.season === season
+      && tournament.absoluteWeek === template.absoluteWeek);
+    assert(tournament.status === 'upcoming' || tournament.status === 'inProgress' || tournament.status === 'completed');
+    if (template.absoluteWeek < value.absoluteWeek) assert(tournament.status === 'completed');
+    if (template.absoluteWeek > value.absoluteWeek) assert(tournament.status === 'upcoming');
+    array(tournament.entrants); array(tournament.seeds); array(tournament.rounds); array(tournament.awards);
+    if (tournament.status === 'upcoming') {
+      assert(tournament.heroEntered === null && tournament.entrants.length === 0 && tournament.seeds.length === 0
+        && tournament.rounds.length === 0 && tournament.awards.length === 0 && tournament.championId === null);
+      continue;
+    }
+    assert(typeof tournament.heroEntered === 'boolean');
+    assert(tournament.entrants.length === FIELD_SIZE && tournament.seeds.length === FIELD_SIZE);
+    const entrants = new Set<string>();
+    for (const id of tournament.entrants) { playerId(id, ids); assert(!entrants.has(id)); entrants.add(id); }
+    assert(entrants.has(value.heroId) === tournament.heroEntered);
+    const seeds: string[] = [];
+    for (const id of tournament.seeds) { playerId(id, ids); assert(entrants.has(id) && !seeds.includes(id)); seeds.push(id); }
+    assert(tournament.rounds.length === 4);
+    const winners: (string | null)[][] = [];
+    const expectedAwards = new Map<string, Placement>();
+    let sawUnplayedRound = false;
+    for (let roundIndex = 0; roundIndex < 4; roundIndex++) {
+      const round = tournament.rounds[roundIndex]; array(round);
+      const matchCount = FIELD_SIZE / (2 ** (roundIndex + 1)); assert(round.length === matchCount);
+      const roundWinners: (string | null)[] = [];
+      let completedCount = 0;
+      for (let matchIndex = 0; matchIndex < round.length; matchIndex++) {
+        const match = round[matchIndex]; record(match);
+        assert(match.id === `${template.id}-r${roundIndex + 1}-m${matchIndex + 1}` && match.round === roundIndex + 1);
+        const expected1 = roundIndex === 0 ? seeds[SEED_ORDER[matchIndex * 2] - 1] : winners[roundIndex - 1][matchIndex * 2];
+        const expected2 = roundIndex === 0 ? seeds[SEED_ORDER[matchIndex * 2 + 1] - 1] : winners[roundIndex - 1][matchIndex * 2 + 1];
+        assert(match.player1Id === expected1 && match.player2Id === expected2);
+        array(match.games);
+        if (match.winnerId === null) { assert(match.games.length === 0); roundWinners.push(null); continue; }
+        playerId(match.winnerId, ids);
+        assert(match.winnerId === match.player1Id || match.winnerId === match.player2Id);
+        assert(!sawUnplayedRound && typeof match.player1Id === 'string' && typeof match.player2Id === 'string');
+        assert(match.games.length >= GAMES_TO_WIN && match.games.length <= 2 * GAMES_TO_WIN - 1);
+        let wins1 = 0; let wins2 = 0;
+        for (const game of match.games) {
+          record(game); whole(game.player1, 0, Number.MAX_SAFE_INTEGER); whole(game.player2, 0, Number.MAX_SAFE_INTEGER);
+          assert(Math.max(game.player1, game.player2) >= POINTS_TO_WIN_GAME && Math.abs(game.player1 - game.player2) >= 2);
+          assert(Math.min(game.player1, game.player2) < POINTS_TO_WIN_GAME - 1
+            ? Math.max(game.player1, game.player2) === POINTS_TO_WIN_GAME
+            : Math.abs(game.player1 - game.player2) === 2);
+          assert(wins1 < GAMES_TO_WIN && wins2 < GAMES_TO_WIN);
+          if (game.player1 > game.player2) wins1++; else wins2++;
+        }
+        assert((wins1 === GAMES_TO_WIN && match.winnerId === match.player1Id)
+          || (wins2 === GAMES_TO_WIN && match.winnerId === match.player2Id));
+        const loser = match.winnerId === match.player1Id ? match.player2Id : match.player1Id;
+        expectedAwards.set(loser, (['firstRound', 'quarterfinalist', 'semifinalist', 'finalist'] as const)[roundIndex]);
+        completedCount++; roundWinners.push(match.winnerId);
+      }
+      assert(completedCount === 0 || completedCount === round.length);
+      if (completedCount === 0) sawUnplayedRound = true;
+      winners.push(roundWinners);
+    }
+    if (tournament.status === 'inProgress') {
+      assert(sawUnplayedRound && tournament.awards.length === 0 && tournament.championId === null);
+    } else {
+      assert(!sawUnplayedRound && typeof tournament.championId === 'string' && tournament.championId === winners[3][0]);
+      expectedAwards.set(tournament.championId, 'champion');
+      assert(tournament.awards.length === FIELD_SIZE && expectedAwards.size === FIELD_SIZE);
+      const awarded = new Set<string>();
+      for (const award of tournament.awards) {
+        record(award); playerId(award.playerId, ids); assert(!awarded.has(award.playerId)); awarded.add(award.playerId);
+        const placement = expectedAwards.get(award.playerId);
+        assert(placement !== undefined && award.placement === placement && award.points === PLACEMENT_POINTS[placement]
+          && award.tournamentId === tournament.id && award.absoluteWeek === tournament.absoluteWeek);
+      }
+    }
+  }
+  return value as unknown as Career;
+}

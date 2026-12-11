@@ -1,0 +1,6 @@
+# Keep dependency manifests out of the architecture graph.
+package.json
+
+# Generic reference skill libraries add noise unrelated to game architecture.
+skills/best-practices/
+skills/superpowers/
