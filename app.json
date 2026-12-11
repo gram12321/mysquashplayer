@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "MySquashPlayer",
+    "slug": "mysquashplayer",
+    "orientation": "portrait",
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

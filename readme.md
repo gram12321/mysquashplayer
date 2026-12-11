@@ -14,7 +14,16 @@ The detailed rules, progression and scope remain to be decided and documented as
 
 ## Development
 
-The approved technology stack and project conventions are described in [AGENTS.md](AGENTS.md). No application or runnable commands are established in this clean start. Backward compatibility is not required during early development.
+The approved technology stack and project conventions are described in [AGENTS.md](AGENTS.md). The application currently opens to a basic welcome screen; gameplay remains to be designed and implemented.
+
+Install dependencies and start Expo with pnpm:
+
+```sh
+pnpm install
+pnpm start
+```
+
+Open the app on Android using the Expo development server and a compatible Expo Go installation, or run `pnpm android` with an Android device or emulator configured. Additional project commands and layout are listed in [PROJECT_INFO.md](docs/WorkingDocs/PROJECT_INFO.md).
 
 ## Documentation
 
