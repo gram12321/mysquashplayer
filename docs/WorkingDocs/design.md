@@ -1,0 +1,21 @@
+# Product Direction
+
+This document records approved product decisions and open questions, not implementation claims. See [gameflow.md](gameflow.md) for source-confirmed behavior.
+
+## Confirmed direction
+
+- MySquashPlayer is a mobile-first, local-first, single-player Android squash career simulation.
+- Design for portrait phones first. Use Expo, React Native, TypeScript, Expo Router, React Native Paper, Zustand, and Expo SQLite.
+- Backend services, accounts, cloud sync, iOS, and web release are deferred without explicit approval.
+- This project is early development and not live. Do not add save versions, migrations, legacy fallbacks, or compatibility layers. Incompatible or malformed data must fail visibly or be deliberately reset, not silently replaced while retained.
+
+## Code ownership boundaries
+
+- Organize gameplay by domain. Deterministic operations and queries own business logic, validation and state transitions; cross-domain coordination orders operations without owning their detailed rules.
+- UI owns rendering, interaction, presentation formatting and presentation state. It consumes domain results and sends commands, not business calculations or validation.
+- Zustand and application coordination own runtime state, commands and save lifecycle orchestration. Persistence adapters own serialization, stored-data validation and storage access. Domain operations do not access persistence or UI.
+- Domain `*Constants.ts` files hold runtime catalogues, balance values and declarative configuration. `*Types.ts` files hold type declarations. `*Rules.ts` files, if used, contain declarative rule definitions only. None contains executable business operations, UI or persistence.
+
+## Open design questions
+
+The career loop, match simulation, training, competition, financial rules, time progression, and save lifecycle require project-specific decisions before implementation. The [README](../../readme.md) introduces the intended themes; it does not establish detailed mechanics.

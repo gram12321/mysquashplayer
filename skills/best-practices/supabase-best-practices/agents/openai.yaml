@@ -1,0 +1,3 @@
+interface:
+  display_name: "Supabase Best Practices"
+  short_description: "Guide approved Supabase/Postgres schema, sync, RLS, migration, and performance work."
