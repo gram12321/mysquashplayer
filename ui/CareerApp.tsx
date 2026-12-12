@@ -7,6 +7,7 @@ import { careerStore, useCareerStore } from '../game';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON, getGameWins, type HeroInput } from '../game/core';
 import { CalendarView, HomeView, PlayerView, RankingsView, TournamentView } from './CareerViews';
 import { HeroForm } from './HeroForm';
+import { formatGameDate } from './formatting';
 import { colors, styles } from './styles';
 
 type Screen = 'start' | 'create' | 'home' | 'calendar' | 'tournament' | 'rankings' | 'player' | 'profile' | 'inbox' | 'admin';
@@ -90,7 +91,7 @@ export function CareerApp() {
         {(detail || screen === 'create') && <IconButton icon="arrow-left" accessibilityLabel="Go back" onPress={goBack} />}
         <View style={styles.grow}>
           <Text style={shell.headerTitle}>{title}</Text>
-          {career && playing && <Text style={shell.headerMeta}>SEASON {career.season}  Â·  WEEK {career.week}  Â·  DAY {career.dayOfWeek}</Text>}
+          {career && playing && <Text style={shell.headerMeta}>{formatGameDate(career)}</Text>}
         </View>
         {playing && screen !== 'inbox' && <View>
           <IconButton icon={unread ? 'bell-badge-outline' : 'bell-outline'} accessibilityLabel={unread ? `Updates, ${unread} unread` : 'Updates'} onPress={() => setRoutes((current) => [...current, { screen: 'inbox' }])} />

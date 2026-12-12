@@ -6,6 +6,8 @@ This is the sole canonical cross-environment project authority for MySquashPlaye
 
 Start repository work with `skills/mobilegamedev-gram/SKILL.md`. It is the default MySquashPlayer router and project-convention authority.
 
+For cross-file or architectural questions, follow the Graphify guidance in that router skill when `graphify-out/graph.json` is available. Treat graph results as navigation, then verify claims against source.
+
 Use `skills/toolsskills/small-steps/SKILL.md` as the default working style. Select another local specialist skill under `skills/` only when the user explicitly requests it or the task clearly requires that discipline.
 
 

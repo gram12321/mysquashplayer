@@ -33,6 +33,15 @@ When planning or reporting, distinguish:
 
 List only files and commands confirmed by the checkout. Prefer explicit commands/queries, clear domain ownership, and focused verification. Do not claim a feature or verification based only on a design document.
 
+## Codebase Graph (Graphify)
+
+- For cross-file behavior, dependency paths, callers, or architecture questions, use the existing `graphify-out/graph.json` when it is available. In Codex, invoke the project `graphify` skill (`$graphify`); for direct lookups use `python -m graphify query`, `path`, `explain`, `callers`, or `outline`.
+- Do not build or query the graph for a simple one-file lookup when normal source search is clearer. A graph is a navigation aid, not implementation authority: inspect the referenced source before making or reporting code changes.
+- After changing code, refresh an existing graph with `python -m graphify update .` when the CLI is installed. This is a local code-graph update and does not semantically refresh documents.
+- The repository's Graphify Git hooks also refresh the code graph after commit, checkout, merge, or rewrite. They do not update document semantics.
+- After meaningful documentation changes, refresh the document graph with `$graphify --update` in Codex. This may use assistant model context to interpret changed documents; do not silently substitute hosted Graphify or a third-party API backend.
+- If Graphify or its output is unavailable, continue with ordinary source search and state that the graph was not used. Do not block routine work on installing it.
+
 ## Mobile Interaction
 
 - Design the portrait-phone experience first; adapt to larger screens deliberately.

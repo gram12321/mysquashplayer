@@ -5,6 +5,7 @@ import { Button, Chip, Dialog, Portal, Text } from 'react-native-paper';
 import { DRAW_DAY_OF_WEEK, getConditionStrengthAdjustment, getNextTournament, getGameWins, getRankings, type Career, type Match, type Player, type Tournament } from '../game/core';
 import { CONDITION } from '../game/core/players/PlayerConstants';
 import { colors, styles } from './styles';
+import { conditionLabel, statColor } from './statPresentation';
 
 type Commands = {
   busy: boolean;
@@ -31,16 +32,16 @@ function Condition({ player, compact = false }: { player: Player; compact?: bool
   const adjustment = getConditionStrengthAdjustment(player);
   const roundedAdjustment = Math.round(adjustment * 10) / 10;
   const values = [
-    { label: 'Energy', value: player.condition.energy, description: 'Restores over time; matches use energy.' },
-    { label: 'Match form', value: player.condition.matchForm, description: 'Improves by playing; gradually fades between matches.' },
-    { label: 'Morale', value: player.condition.morale, description: 'Changes with results and tournament expectations.' },
-  ];
+    { key: 'energy', label: 'Energy', value: player.condition.energy, description: 'Restores over time; matches use energy.' },
+    { key: 'matchForm', label: 'Match form', value: player.condition.matchForm, description: 'Improves by playing; gradually fades between matches.' },
+    { key: 'morale', label: 'Morale', value: player.condition.morale, description: 'Changes with results and tournament expectations.' },
+  ] as const;
   return <View style={styles.card}>
     <Text style={styles.sectionTitle}>{compact ? 'Your condition' : 'Condition'}</Text>
     <Text style={styles.muted}>Higher is better. These values affect match performance.</Text>
     <Text style={styles.body}>Current match strength: {roundedAdjustment > 0 ? '+' : ''}{roundedAdjustment} from condition</Text>
-    {values.map(({ label, value, description }) => <View key={label} style={local.conditionRow}>
-      <View style={styles.between}><Text style={styles.value}>{label}</Text><Text style={styles.value}>{Math.round(value)} / 100</Text></View>
+    {values.map(({ key, label, value, description }) => <View key={label} style={local.conditionRow}>
+      <View style={styles.between}><Text style={styles.value}>{label}</Text><Text style={[styles.value, { color: statColor(value) }]}>{conditionLabel(key, value)} · {Math.round(value)}</Text></View>
       {!compact && <Text style={styles.muted}>{description}</Text>}
     </View>)}
   </View>;
@@ -298,13 +299,6 @@ function CountryFlag({ country }: { country: string }) {
   return <Image source={nativeFlags[code]} style={local.flag} accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
-function playerStatColor(value: number): string {
-  if (value >= 60) return colors.accent;
-  if (value >= 45) return '#f2d479';
-  if (value >= 30) return '#ffb77a';
-  return colors.error;
-}
-
 export function PlayerView({ career, player, onMatch }: { career: Career; player: Player; onMatch: (tournamentId: string, matchId: string) => void }) {
   const entry = getRankings(career).find((item) => item.player.id === player.id);
   const matches = career.tournaments.flatMap((tournament) => tournament.rounds.flatMap((round) => round
@@ -320,11 +314,11 @@ export function PlayerView({ career, player, onMatch }: { career: Career; player
         <View style={local.fact}><Text style={local.playerMuted}>Record</Text><Text style={local.playerText}>📒 {victories}–{matches.length - victories}</Text></View>
       </View>
       {(['technical', 'physical', 'mental'] as const).map((skill) => <View key={skill} style={local.skillRow}>
-        <View style={styles.between}><Text style={local.playerMuted}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={{ color: playerStatColor(player.skills[skill]) }}>{player.skills[skill]}%</Text></View>
-        <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill]}%` }]} /></View>
+        <View style={styles.between}><Text style={local.playerMuted}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={{ color: statColor(player.skills[skill]) }}>{player.skills[skill]}%</Text></View>
+        <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill]}%`, backgroundColor: statColor(player.skills[skill]) }]} /></View>
       </View>)}
       <View style={local.conditionCards}>
-        {([['⚡', 'Energy', player.condition.energy], ['✨', 'Morale', player.condition.morale], ['🔥', 'Match form', player.condition.matchForm]] as const).map(([icon, label, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: playerStatColor(value) }]}>{icon} {Math.round(value)}%</Text></View>)}
+        {([['⚡', 'Energy', 'energy', player.condition.energy], ['✨', 'Morale', 'morale', player.condition.morale], ['🔥', 'Match form', 'matchForm', player.condition.matchForm]] as const).map(([icon, label, key, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: statColor(value) }]}>{icon} {Math.round(value)}%</Text><Text style={local.playerMuted}>{conditionLabel(key, value)}</Text></View>)}
       </View>
       <Text style={local.playerMuted}>Match strength: {getConditionStrengthAdjustment(player) > 0 ? '+' : ''}{Math.round(getConditionStrengthAdjustment(player) * 10) / 10} from condition</Text>
       <Text style={local.playerSection}>📚  RECENT MATCHES</Text>
