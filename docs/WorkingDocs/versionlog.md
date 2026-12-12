@@ -27,8 +27,21 @@ Put newest entries immediately below these instructions, in reverse chronologica
 ```
 
 
+## Version unversioned - Merge permanent navigation
+**Date:** 2026-12-12 | **Commit(s):** Merge source main (a726d73) | **Stats:** +33 / -2 in source commit
+
+### Summary
+- Combined permanent career navigation and the header advance control with the condition and match-report interface.
+
+### Changes
+- `ui/CareerApp.tsx`, `ui/CareerViews.tsx` - retain main's navigation changes alongside the admin menu and player reports.
+- **NEW FILE:** `docs/WorkingDocs/plans/unfinished migration.md` (31 lines) - historical reference-mechanics comparison.
+
+### Notes
+- Source statistics exclude merge conflict resolution and this version-log update.
+
 ## Version unversioned - Correct version log statistics
-**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00023 Correct version log statistics | **Stats:** +5 / -1
+**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00023 Correct version log statistics | **Stats:** +7 / -1
 
 ### Summary
 - Correct the preceding entry to match the committed diff.

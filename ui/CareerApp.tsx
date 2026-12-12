@@ -96,6 +96,7 @@ export function CareerApp() {
           <IconButton icon={unread ? 'bell-badge-outline' : 'bell-outline'} accessibilityLabel={unread ? `Updates, ${unread} unread` : 'Updates'} onPress={() => setRoutes((current) => [...current, { screen: 'inbox' }])} />
           {unread > 0 && <View pointerEvents="none" style={shell.unread}><Text style={shell.unreadText}>{unread > 99 ? '99+' : unread}</Text></View>}
         </View>}
+        {playing && <IconButton icon="skip-next" accessibilityLabel="Advance one day" disabled={busy} onPress={commands.advanceDay} />}
         {adminAvailable && <Menu visible={menuVisible} onDismiss={() => setMenuVisible(false)} anchor={<IconButton icon="dots-vertical" accessibilityLabel="App menu" onPress={() => setMenuVisible(true)} />}>
           {playing && <Menu.Item title="Manage career" onPress={() => { setMenuVisible(false); setScreen('start'); }} />}
           <Menu.Item title="Admin Dashboard" leadingIcon="shield-crown-outline" onPress={() => { setMenuVisible(false); setRoutes((current) => [...current, { screen: 'admin' }]); }} />
@@ -177,7 +178,7 @@ export function CareerApp() {
           })}
         </View>}
       </ScrollView>
-      {playing && !detail && <View style={shell.navigation} accessibilityLabel="Career navigation">
+      {playing && <View style={shell.navigation} accessibilityLabel="Career navigation">
         {navigation.map((item) => {
           const selected = screen === item.screen;
           return <Pressable key={item.screen} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={item.label} onPress={() => setScreen(item.screen)} style={shell.tab}>
