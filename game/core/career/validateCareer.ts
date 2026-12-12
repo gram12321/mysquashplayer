@@ -19,6 +19,10 @@ function record(value: unknown): asserts value is Record<string, unknown> {
 function whole(value: unknown, min: number, max: number): asserts value is number {
   assert(typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max);
 }
+function rating(value: unknown, min: number, max: number): asserts value is number {
+  assert(typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+    && Math.abs(Math.round(value * 100) - value * 100) < 1e-8);
+}
 function text(value: unknown): asserts value is string {
   assert(typeof value === 'string' && value.trim().length > 0 && value.length <= 100);
 }
@@ -58,10 +62,10 @@ export function validateCareer(value: unknown): Career {
     }
     const skillMin = player.isHero ? HERO_SKILL_MIN : NPC_SKILL_MIN;
     const skillMax = player.isHero ? HERO_SKILL_MAX : NPC_SKILL_MAX;
-    whole(player.skills.technical, skillMin, skillMax);
-    whole(player.skills.physical, skillMin, skillMax);
-    whole(player.skills.mental, skillMin, skillMax);
-    if (player.isHero) assert(player.skills.technical + player.skills.physical + player.skills.mental === HERO_SKILL_TOTAL);
+    rating(player.skills.technical, skillMin, skillMax);
+    rating(player.skills.physical, skillMin, skillMax);
+    rating(player.skills.mental, skillMin, skillMax);
+    if (player.isHero) assert(Math.abs(player.skills.technical + player.skills.physical + player.skills.mental - HERO_SKILL_TOTAL) < 1e-8);
   }
   assert(heroes === 1 && ids.has(value.heroId));
   array(value.tournaments);
@@ -116,7 +120,11 @@ export function validateCareer(value: unknown): Career {
         const expected2 = roundIndex === 0 ? seeds[SEED_ORDER[matchIndex * 2 + 1] - 1] : winners[roundIndex - 1][matchIndex * 2 + 1];
         assert(match.player1Id === expected1 && match.player2Id === expected2);
         array(match.games);
-        if (match.winnerId === null) { assert(match.games.length === 0); roundWinners.push(null); continue; }
+        if (match.winnerId === null) { assert(match.games.length === 0 && match.endEnergy === null); roundWinners.push(null); continue; }
+        record(match.endEnergy);
+        for (const energy of [match.endEnergy.player1, match.endEnergy.player2]) {
+          assert(typeof energy === 'number' && Number.isFinite(energy) && energy >= 0 && energy <= 1);
+        }
         playerId(match.winnerId, ids);
         assert(match.winnerId === match.player1Id || match.winnerId === match.player2Id);
         assert(!sawUnplayedRound && typeof match.player1Id === 'string' && typeof match.player2Id === 'string');

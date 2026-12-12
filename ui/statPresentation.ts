@@ -1,4 +1,4 @@
-// Presentation bands use the game's 0–100 scale; 100 belongs to the top band.
+// Presentation bands use the game's 0–1 scale; 1 belongs to the top band.
 const statColors = [
   '#ff8fa3', '#ff9391', '#ff9d80', '#ffad79', '#ffc276',
   '#ead773', '#cddd75', '#a8dd79', '#7edc8e', '#65dda9',
@@ -11,7 +11,7 @@ const conditionLabels = {
 } as const;
 
 function band(value: number): number {
-  return Math.max(0, Math.min(9, Math.floor(value / 10)));
+  return Math.max(0, Math.min(9, Math.floor(value * 10)));
 }
 
 export function statColor(value: number): string {

@@ -65,8 +65,8 @@ export function validateHeroInput(input: HeroInput): void {
     throw new Error(`Age must be between ${HERO_AGE_MIN} and ${HERO_AGE_MAX}.`);
   }
   const skills = input.skills && [input.skills.technical, input.skills.physical, input.skills.mental];
-  if (!skills || skills.some(value => !Number.isInteger(value) || value < HERO_SKILL_MIN || value > HERO_SKILL_MAX)
-    || skills.reduce((sum, value) => sum + value, 0) !== HERO_SKILL_TOTAL) {
+  if (!skills || skills.some(value => !Number.isFinite(value) || Math.abs(Math.round(value * 100) - value * 100) > 1e-8 || value < HERO_SKILL_MIN || value > HERO_SKILL_MAX)
+    || Math.abs(skills.reduce((sum, value) => sum + value, 0) - HERO_SKILL_TOTAL) > 1e-8) {
     throw new Error(`Skills must be ${HERO_SKILL_MIN}–${HERO_SKILL_MAX} and total ${HERO_SKILL_TOTAL}.`);
   }
 }
@@ -82,9 +82,9 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
       id: `npc-${index + 1}`, name: `${pick(NPC_FIRST_NAMES)} ${pick(NPC_LAST_NAMES)}`,
       country: pick(COUNTRIES), age: randomInteger(random, NPC_AGE_MIN, NPC_AGE_MAX),
       skills: {
-        technical: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
-        physical: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
-        mental: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
+        technical: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
+        physical: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
+        mental: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
       }, condition: initialCondition(), isHero: false,
     });
   }

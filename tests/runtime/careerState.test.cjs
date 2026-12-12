@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const { makeCareerStore } = require('../../game/state/careerState.ts');
 const { createCareer, advanceDay, setTournamentEntry, validateCareer } = require('../../game/core/index.ts');
 const hero = { name: 'Test Player', country: 'Denmark', age: 25,
-  skills: { technical: 50, physical: 50, mental: 50 } };
+  skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 
 function memoryStorage(initial = null) {
   let saved = initial; let failure = null;

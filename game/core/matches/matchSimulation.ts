@@ -14,7 +14,7 @@ export function getGameWins(match: Match): { player1: number; player2: number } 
 export function pointWinProbability(player1: Player, player2: Player): number {
   const strength = (player: Player) => {
     const values = [player.skills.technical, player.skills.physical, player.skills.mental];
-    if (values.some(value => !Number.isInteger(value) || value < 1 || value > 100)) throw new Error('Invalid player skills.');
+    if (values.some(value => !Number.isFinite(value) || value < 0 || value > 1)) throw new Error('Invalid player skills.');
     return values.reduce((sum, value) => sum + value, 0) / values.length
       + getConditionStrengthAdjustment(player);
   };

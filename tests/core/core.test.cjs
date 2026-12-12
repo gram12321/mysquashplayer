@@ -9,12 +9,12 @@ require.extensions['.ts'] = (module, filename) => {
 };
 const core = require('../../game/core/index.ts');
 const hero = { name: 'Test Hero', country: 'Denmark', age: 20,
-  skills: { technical: 50, physical: 50, mental: 50 } };
+  skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 const validate = career => core.validateCareer(JSON.parse(JSON.stringify(career)));
 
 test('creation and daily scheduling are deterministic and preserve the initial entry opportunity', () => {
   assert.throws(() => core.createCareer({ ...hero, name: ' ' }, 1));
-  assert.throws(() => core.createCareer({ ...hero, skills: { technical: 70, physical: 70, mental: 70 } }, 1));
+  assert.throws(() => core.createCareer({ ...hero, skills: { technical: 0.7, physical: 0.7, mental: 0.7 } }, 1));
   let career = core.createCareer(hero, 123);
   assert.deepEqual(career, core.createCareer(hero, 123));
   assert.equal(career.players.length, 33);
@@ -139,13 +139,13 @@ test('read state is durable and incompatible schedules, notices and old saves ar
 test('seeded match balance at gaps 0, 10 and 20', () => {
   const player = (id, skill) => ({ id, name: id, country: 'Denmark', age: 25, isHero: false,
     skills: { technical: skill, physical: skill, mental: skill },
-    condition: { energy: 100, matchForm: 70, morale: 50 } });
+    condition: { energy: 1, matchForm: 0.7, morale: 0.5 } });
   const count = 3000;
   const random = core.createRandom(43821);
   const rates = [0, 10, 20].map(gap => {
     let wins = 0;
     for (let index = 0; index < count; index++) {
-      const result = core.simulateMatch(player('a', 40 + gap), player('b', 40), random);
+      const result = core.simulateMatch(player('a', (40 + gap) / 100), player('b', 0.4), random);
       if (result.winnerId === 'a') wins++;
       assert.ok(result.games.length >= 3 && result.games.length <= 5);
       for (const score of result.games) {

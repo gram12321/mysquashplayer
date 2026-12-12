@@ -20,24 +20,24 @@ export function HeroForm({ busy, onCancel, onCreate }: {
   const [name, setName] = useState('');
   const [age, setAge] = useState('18');
   const [country, setCountry] = useState<string>(COUNTRIES[0]);
-  const [skills, setSkills] = useState<HeroInput['skills']>({ technical: 50, physical: 50, mental: 50 });
+  const [skills, setSkills] = useState<HeroInput['skills']>({ technical: 0.5, physical: 0.5, mental: 0.5 });
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [trackWidths, setTrackWidths] = useState<Partial<Record<Skill, number>>>({});
-  const remaining = getRemainingSkillPoints(skills);
+  const remaining = Math.round(getRemainingSkillPoints(skills) * 100);
   const matchingCountries = COUNTRIES.filter((item) => item.toLowerCase().includes(countrySearch.trim().toLowerCase()));
 
   const setSkill = (skill: Skill, value: number) => {
     setSkills((current) => ({
       ...current,
-      [skill]: Math.min(HERO_SKILL_MAX, Math.max(HERO_SKILL_MIN, Math.round(value))),
+      [skill]: Math.min(HERO_SKILL_MAX, Math.max(HERO_SKILL_MIN, Math.round(value * 100) / 100)),
     }));
   };
 
   const changeSkill = (skill: Skill, amount: number) => {
     setSkills((current) => ({
       ...current,
-      [skill]: Math.min(HERO_SKILL_MAX, Math.max(HERO_SKILL_MIN, current[skill] + amount)),
+      [skill]: Math.min(HERO_SKILL_MAX, Math.max(HERO_SKILL_MIN, Math.round(current[skill] * 100 + amount) / 100)),
     }));
   };
 
@@ -62,7 +62,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
           <Text style={styles.sectionTitle}>Core skills</Text>
           <View style={styles.badge}><Text style={styles.badgeText}>{remaining < 0 ? `${-remaining} over` : `${remaining} left`}</Text></View>
         </View>
-        <Text style={styles.muted}>Allocate {HERO_SKILL_TOTAL} points. Each skill can start between {HERO_SKILL_MIN} and {HERO_SKILL_MAX}.</Text>
+        <Text style={styles.muted}>Allocate {Math.round(HERO_SKILL_TOTAL * 100)} points. Each skill can start between {Math.round(HERO_SKILL_MIN * 100)} and {Math.round(HERO_SKILL_MAX * 100)}.</Text>
         <Text style={styles.muted}>For now, matches use the average of these three skills. Starting distributions with the same total have the same match strength.</Text>
         {skillNames.map(({ key, label, description }) => (
           <View key={key} style={styles.skillBlock}>
@@ -71,7 +71,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
                 <Text style={styles.value}>{label}</Text>
                 <Text style={styles.muted}>{description}</Text>
               </View>
-              <Text style={styles.statValue}>{skills[key]}</Text>
+              <Text style={styles.statValue}>{Math.round(skills[key] * 100)}</Text>
             </View>
             <View style={styles.row}>
               <IconButton icon="minus" size={18} mode="outlined" onPress={() => changeSkill(key, -1)} disabled={busy || skills[key] <= HERO_SKILL_MIN} accessibilityLabel={`Decrease ${label}`} />
@@ -81,7 +81,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
                 accessibilityRole="adjustable"
                 accessibilityLabel={label}
                 accessibilityHint="Swipe up or down to adjust by one point, or tap the track."
-                accessibilityValue={{ min: HERO_SKILL_MIN, max: HERO_SKILL_MAX, now: skills[key] }}
+                accessibilityValue={{ min: Math.round(HERO_SKILL_MIN * 100), max: Math.round(HERO_SKILL_MAX * 100), now: Math.round(skills[key] * 100) }}
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                 onAccessibilityAction={({ nativeEvent }) => {
                   if (nativeEvent.actionName === 'increment') changeSkill(key, 1);

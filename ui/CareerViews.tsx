@@ -30,7 +30,7 @@ function StatusBadge({ tournament }: { tournament: Tournament }) {
 
 function Condition({ player, compact = false }: { player: Player; compact?: boolean }) {
   const adjustment = getConditionStrengthAdjustment(player);
-  const roundedAdjustment = Math.round(adjustment * 10) / 10;
+  const roundedAdjustment = Math.round(adjustment * 1000) / 10;
   const values = [
     { key: 'energy', label: 'Energy', value: player.condition.energy, description: 'Restores over time; matches use energy.' },
     { key: 'matchForm', label: 'Match form', value: player.condition.matchForm, description: 'Improves by playing; gradually fades between matches.' },
@@ -41,7 +41,7 @@ function Condition({ player, compact = false }: { player: Player; compact?: bool
     <Text style={styles.muted}>Higher is better. These values affect match performance.</Text>
     <Text style={styles.body}>Current match strength: {roundedAdjustment > 0 ? '+' : ''}{roundedAdjustment} from condition</Text>
     {values.map(({ key, label, value, description }) => <View key={label} style={local.conditionRow}>
-      <View style={styles.between}><Text style={styles.value}>{label}</Text><Text style={[styles.value, { color: statColor(value) }]}>{conditionLabel(key, value)} · {Math.round(value)}</Text></View>
+      <View style={styles.between}><Text style={styles.value}>{label}</Text><Text style={[styles.value, { color: statColor(value) }]}>{conditionLabel(key, value)} · {Math.round(value * 100)}</Text></View>
       {!compact && <Text style={styles.muted}>{description}</Text>}
     </View>)}
   </View>;
@@ -71,7 +71,7 @@ function LatestResults({ career, tournament, onMatch }: { career: Career; tourna
     </View>
     <Text style={styles.muted}>Games: {heroMatch.games.map((game) => isFirst ? `${game.player1}–${game.player2}` : `${game.player2}–${game.player1}`).join('  ·  ')}</Text>
     <Text style={styles.eyebrow}>Match effects before limits and tournament morale</Text>
-    <Text style={styles.muted}>End energy {endEnergy?.toFixed(1) ?? '—'} · Match form +{CONDITION.matchFormGain} · Morale {heroWon ? '+' : '−'}{CONDITION.matchMoraleChange}</Text>
+    <Text style={styles.muted}>End energy {endEnergy === null ? '—' : `${Math.round(endEnergy * 100)}%`} · Match form +{Math.round(CONDITION.matchFormGain * 100)}% · Morale {heroWon ? '+' : '−'}{Math.round(CONDITION.matchMoraleChange * 100)}%</Text>
     <Text style={styles.eyebrow}>Open match report ›</Text>
   </Pressable>;
 }
@@ -176,7 +176,7 @@ function MatchDialog({ career, tournament, match, onDismiss, onPlayer }: { caree
       <View style={local.reportSection}>
         <Text style={styles.eyebrow}>{match.winnerId ? 'Final result' : 'Upcoming match'}</Text>
         {([match.player1Id, match.player2Id] as const).map((id, index) => <Pressable key={index} disabled={!id} accessibilityRole="button" accessibilityLabel={id ? `View ${playerName(career, id)}` : 'Player to be decided'} onPress={() => { if (id) { onDismiss(); onPlayer(id); } }} style={local.dialogPlayer}>
-          <View style={styles.grow}><Text style={[styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}</Text><Text style={styles.muted}>{id !== null && match.winnerId === id ? 'Winner' : id ? 'View player ›' : 'Awaiting player'}{match.endEnergy ? ` · End energy ${index === 0 ? match.endEnergy.player1.toFixed(1) : match.endEnergy.player2.toFixed(1)}` : ''}</Text></View>
+          <View style={styles.grow}><Text style={[styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}</Text><Text style={styles.muted}>{id !== null && match.winnerId === id ? 'Winner' : id ? 'View player ›' : 'Awaiting player'}{match.endEnergy ? ` · End energy ${Math.round((index === 0 ? match.endEnergy.player1 : match.endEnergy.player2) * 100)}%` : ''}</Text></View>
           {match.winnerId && <Text style={styles.statValue}>{index === 0 ? wins.player1 : wins.player2}</Text>}
         </Pressable>)}
       </View>
@@ -314,13 +314,13 @@ export function PlayerView({ career, player, onMatch }: { career: Career; player
         <View style={local.fact}><Text style={local.playerMuted}>Record</Text><Text style={local.playerText}>📒 {victories}–{matches.length - victories}</Text></View>
       </View>
       {(['technical', 'physical', 'mental'] as const).map((skill) => <View key={skill} style={local.skillRow}>
-        <View style={styles.between}><Text style={local.playerMuted}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={{ color: statColor(player.skills[skill]) }}>{player.skills[skill]}%</Text></View>
-        <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill]}%`, backgroundColor: statColor(player.skills[skill]) }]} /></View>
+        <View style={styles.between}><Text style={local.playerMuted}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={{ color: statColor(player.skills[skill]) }}>{Math.round(player.skills[skill] * 100)}%</Text></View>
+        <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill] * 100}%`, backgroundColor: statColor(player.skills[skill]) }]} /></View>
       </View>)}
       <View style={local.conditionCards}>
-        {([['⚡', 'Energy', 'energy', player.condition.energy], ['✨', 'Morale', 'morale', player.condition.morale], ['🔥', 'Match form', 'matchForm', player.condition.matchForm]] as const).map(([icon, label, key, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: statColor(value) }]}>{icon} {Math.round(value)}%</Text><Text style={local.playerMuted}>{conditionLabel(key, value)}</Text></View>)}
+        {([['⚡', 'Energy', 'energy', player.condition.energy], ['✨', 'Morale', 'morale', player.condition.morale], ['🔥', 'Match form', 'matchForm', player.condition.matchForm]] as const).map(([icon, label, key, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: statColor(value) }]}>{icon} {Math.round(value * 100)}%</Text><Text style={local.playerMuted}>{conditionLabel(key, value)}</Text></View>)}
       </View>
-      <Text style={local.playerMuted}>Match strength: {getConditionStrengthAdjustment(player) > 0 ? '+' : ''}{Math.round(getConditionStrengthAdjustment(player) * 10) / 10} from condition</Text>
+      <Text style={local.playerMuted}>Match strength: {getConditionStrengthAdjustment(player) > 0 ? '+' : ''}{Math.round(getConditionStrengthAdjustment(player) * 1000) / 10} from condition</Text>
       <Text style={local.playerSection}>📚  RECENT MATCHES</Text>
       {matches.length === 0 && <Text style={local.playerMuted}>No matches played yet.</Text>}
       {matches.slice(0, 5).map(({ tournament, match }) => {
