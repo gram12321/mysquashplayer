@@ -1,6 +1,6 @@
 import {
   COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
-  HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_SKILL_MAX, NPC_SKILL_MIN,
+  HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION,
 } from '../players/PlayerConstants';
 import { GAMES_TO_WIN, POINTS_TO_WIN_GAME } from '../matches/MatchConstants';
 import { PLACEMENT_POINTS } from '../rankings/RankingConstants';
@@ -52,6 +52,10 @@ export function validateCareer(value: unknown): Career {
     const ageMax = player.isHero ? HERO_AGE_MAX : NPC_AGE_MAX;
     whole(player.age, ageMin + value.season - 1, ageMax + value.season - 1);
     record(player.skills);
+    record(player.condition);
+    for (const value of [player.condition.energy, player.condition.matchForm, player.condition.morale]) {
+      assert(typeof value === 'number' && Number.isFinite(value) && value >= CONDITION.min && value <= CONDITION.max);
+    }
     const skillMin = player.isHero ? HERO_SKILL_MIN : NPC_SKILL_MIN;
     const skillMax = player.isHero ? HERO_SKILL_MAX : NPC_SKILL_MAX;
     whole(player.skills.technical, skillMin, skillMax);
@@ -120,6 +124,14 @@ export function validateCareer(value: unknown): Career {
         let wins1 = 0; let wins2 = 0;
         for (const game of match.games) {
           record(game); whole(game.player1, 0, Number.MAX_SAFE_INTEGER); whole(game.player2, 0, Number.MAX_SAFE_INTEGER);
+          array(game.points);
+          let score1 = 0; let score2 = 0;
+          for (const point of game.points) {
+            assert(Math.max(score1, score2) < POINTS_TO_WIN_GAME || Math.abs(score1 - score2) < 2);
+            assert(point === 1 || point === 2);
+            if (point === 1) score1++; else score2++;
+          }
+          assert(score1 === game.player1 && score2 === game.player2);
           assert(Math.max(game.player1, game.player2) >= POINTS_TO_WIN_GAME && Math.abs(game.player1 - game.player2) >= 2);
           assert(Math.min(game.player1, game.player2) < POINTS_TO_WIN_GAME - 1
             ? Math.max(game.player1, game.player2) === POINTS_TO_WIN_GAME

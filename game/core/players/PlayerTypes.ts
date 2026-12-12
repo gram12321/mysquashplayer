@@ -14,4 +14,11 @@ export interface HeroInput {
 export interface Player extends HeroInput {
   id: string;
   isHero: boolean;
+  condition: PlayerCondition;
+}
+
+export interface PlayerCondition {
+  energy: number;
+  matchForm: number;
+  morale: number;
 }

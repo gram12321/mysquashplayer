@@ -2,9 +2,55 @@ import { createRandom, randomInteger } from '../random';
 import {
   COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
   HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_FIRST_NAMES,
-  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN,
+  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION,
 } from './PlayerConstants';
 import type { HeroInput, Player, Skills } from './PlayerTypes';
+import type { Placement } from '../rankings/RankingTypes';
+
+const clampCondition = (value: number) => Math.max(CONDITION.min, Math.min(CONDITION.max, value));
+const initialCondition = () => ({ energy: CONDITION.initialEnergy, matchForm: CONDITION.initialMatchForm, morale: CONDITION.neutralMorale });
+
+export function getConditionStrengthAdjustment(player: Player): number {
+  const { energy, matchForm, morale } = player.condition;
+  if ([energy, matchForm, morale].some(value => !Number.isFinite(value) || value < CONDITION.min || value > CONDITION.max)) throw new Error('Invalid player condition.');
+  return (energy - CONDITION.initialEnergy) * CONDITION.energyStrengthWeight
+    + (matchForm - CONDITION.initialMatchForm) * CONDITION.matchFormStrengthWeight
+    + (morale - CONDITION.neutralMorale) * CONDITION.moraleStrengthWeight;
+}
+
+export function recoverPlayerForDay(player: Player): Player {
+  const { energy, matchForm, morale } = player.condition;
+  const difference = CONDITION.neutralMorale - morale;
+  return { ...player, condition: {
+    energy: clampCondition(energy + CONDITION.dailyEnergyRecovery * Math.max(CONDITION.minimumRecoveryMultiplier,
+      1 - Math.max(0, player.age - CONDITION.recoveryAgeBaseline) * CONDITION.recoveryAgePenalty)),
+    matchForm: clampCondition(matchForm - CONDITION.dailyMatchFormDecay),
+    morale: clampCondition(morale + Math.sign(difference) * Math.min(Math.abs(difference), CONDITION.dailyMoraleRecovery)),
+  } };
+}
+
+export function fatiguePlayerForPoint(player: Player): Player {
+  const cost = CONDITION.matchEnergyCostPerPoint
+    * (1 + (CONDITION.fatiguePhysicalBaseline - player.skills.physical) / CONDITION.fatiguePhysicalDivisor)
+    * (1 + (CONDITION.fatigueMatchFormBaseline - player.condition.matchForm) / CONDITION.fatigueMatchFormDivisor);
+  return { ...player, condition: { ...player.condition, energy: clampCondition(player.condition.energy - cost) } };
+}
+
+export function applyMatchCondition(player: Player, won: boolean): Player {
+  return { ...player, condition: {
+    energy: player.condition.energy,
+    matchForm: clampCondition(player.condition.matchForm + CONDITION.matchFormGain),
+    morale: clampCondition(player.condition.morale + (won ? CONDITION.matchMoraleChange : -CONDITION.matchMoraleChange)),
+  } };
+}
+
+export function applyTournamentMorale(player: Player, seed: number, placement: Placement): Player {
+  if (!Number.isInteger(seed) || seed < 1 || seed > 16) throw new Error('Invalid tournament seed.');
+  const expectedTier = seed === 1 ? 4 : seed === 2 ? 3 : seed <= 4 ? 2 : seed <= 8 ? 1 : 0;
+  const actualTier: Record<Placement, number> = { champion: 4, finalist: 3, semifinalist: 2, quarterfinalist: 1, firstRound: 0 };
+  return { ...player, condition: { ...player.condition,
+    morale: clampCondition(player.condition.morale + (actualTier[placement] - expectedTier) * CONDITION.tournamentMoralePerTier) } };
+}
 
 export function getRemainingSkillPoints(skills: Skills): number {
   return HERO_SKILL_TOTAL - skills.technical - skills.physical - skills.mental;
@@ -29,7 +75,7 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
   validateHeroInput(input);
   const random = createRandom(seed);
   const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country, age: input.age,
-    skills: { ...input.skills }, isHero: true }];
+    skills: { ...input.skills }, condition: initialCondition(), isHero: true }];
   for (let index = 0; index < NPC_COUNT; index++) {
     const pick = <T>(items: readonly T[]): T => items[randomInteger(random, 0, items.length - 1)];
     players.push({
@@ -39,7 +85,7 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
         technical: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
         physical: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
         mental: randomInteger(random, NPC_SKILL_MIN, NPC_SKILL_MAX),
-      }, isHero: false,
+      }, condition: initialCondition(), isHero: false,
     });
   }
   return { players, randomState: random.getState() };

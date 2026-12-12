@@ -1,5 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -34,6 +36,20 @@ const theme = {
 };
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const style = document.createElement('style');
+    style.textContent = `* { scrollbar-width: thin; scrollbar-color: ${colors.border} ${colors.surface}; }
+      *::-webkit-scrollbar { width: 8px; height: 8px; }
+      *::-webkit-scrollbar-track { background: ${colors.surface}; }
+      *::-webkit-scrollbar-thumb { background: ${colors.border}; border-radius: 8px; }`;
+    document.head.appendChild(style);
+    const flags = document.createElement('link');
+    flags.rel = 'stylesheet';
+    flags.href = 'https://cdn.jsdelivr.net/npm/flag-icons@6.6.6/css/flag-icons.min.css';
+    document.head.appendChild(flags);
+    return () => { style.remove(); flags.remove(); };
+  }, []);
   return (
     <SafeAreaProvider>
       <PaperProvider theme={theme}>

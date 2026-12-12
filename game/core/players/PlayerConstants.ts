@@ -1,4 +1,13 @@
 export const HERO_SKILL_MIN = 30;
+export const CONDITION = {
+  min: 0, max: 100, initialEnergy: 100, initialMatchForm: 70, neutralMorale: 50,
+  dailyEnergyRecovery: 8, recoveryAgeBaseline: 20, recoveryAgePenalty: 0.015, minimumRecoveryMultiplier: 0.5,
+  dailyMatchFormDecay: 0.25, dailyMoraleRecovery: 0.5,
+  matchEnergyCostPerPoint: 0.25, fatiguePhysicalBaseline: 50, fatiguePhysicalDivisor: 100,
+  fatigueMatchFormBaseline: 70, fatigueMatchFormDivisor: 200, matchFormGain: 5,
+  matchMoraleChange: 4, tournamentMoralePerTier: 3,
+  energyStrengthWeight: 0.08, matchFormStrengthWeight: 0.04, moraleStrengthWeight: 0.04,
+} as const;
 export const HERO_SKILL_MAX = 70;
 export const HERO_SKILL_TOTAL = 150;
 export const HERO_AGE_MIN = 18;

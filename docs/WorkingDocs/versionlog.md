@@ -27,4 +27,25 @@ Put newest entries immediately below these instructions, in reverse chronologica
 ```
 
 
-No project changes have been recorded yet.
+## Version unversioned - Condition and match reports
+**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00022 Player condition and match reports | **Stats:** +562 / -86 (binary assets excluded)
+
+### Summary
+- Added player energy, match form and morale that recover or change through age/day progression, matches and tournament expectations.
+- Applied physical-skill- and match-form-moderated fatigue after every simulated point; match point probability reflects changing condition.
+- Retained chronological point winners and match-end energy in tournament results, with save validation and match-report presentation.
+
+### Changes
+- `game/core/players/PlayerConstants.ts`, `PlayerTypes.ts`, `playerOperations.ts` - condition fields, deterministic recovery/fatigue, strength effects and match/tournament condition updates.
+- `game/core/matches/MatchTypes.ts`, `matchSimulation.ts`, `game/core/tournaments/tournamentOperations.ts`, `game/core/career/careerOperations.ts`, `validateCareer.ts` - per-point simulation/history, end-energy snapshots, tournament player updates and current-shape validation.
+- `ui/CareerViews.tsx` - condition/profile/history displays, match report with saved end energy and wrapping collapsible point scores; removed redundant instructions and P1/P2 labels.
+- `ui/CareerApp.tsx`, `app/_layout.tsx` - player-card overlays, local-web admin affordance, web scrollbar styling and country flag presentation.
+- **NEW FILE:** `assets/flags/*.png` (13 binary files) - bundled country flag assets.
+- `tests/core/core.test.cjs`, `tests/runtime/careerStorage.test.cjs` - per-point results and persistence coverage.
+- **NEW FILE:** `tests/core/condition.test.cjs` (124 lines) - condition and fatigue coverage.
+- `readme.md`, `docs/WorkingDocs/design.md`, `gameflow.md` - updated project direction and implemented behavior.
+
+### Notes
+- Existing saves with the prior shape are rejected rather than silently migrated, consistent with the early-development save policy.
+- The web-only flag stylesheet is loaded from jsDelivr; offline flag presentation may therefore be unavailable. The project still has no required online backend.
+- Automated tests and TypeScript checks passed; native Android and browser visuals were not verified in this review.

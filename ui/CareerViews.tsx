@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { createElement, useEffect, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button, Chip, Dialog, Portal, Text } from 'react-native-paper';
 
-import { DRAW_DAY_OF_WEEK, getNextTournament, getGameWins, getRankings, type Career, type Match, type Player, type Tournament } from '../game/core';
+import { DRAW_DAY_OF_WEEK, getConditionStrengthAdjustment, getNextTournament, getGameWins, getRankings, type Career, type Match, type Player, type Tournament } from '../game/core';
+import { CONDITION } from '../game/core/players/PlayerConstants';
 import { colors, styles } from './styles';
 
 type Commands = {
@@ -26,7 +27,26 @@ function StatusBadge({ tournament }: { tournament: Tournament }) {
   return <View style={styles.badge}><Text style={styles.badgeText}>{label}</Text></View>;
 }
 
-function LatestResults({ career, tournament }: { career: Career; tournament: Tournament }) {
+function Condition({ player, compact = false }: { player: Player; compact?: boolean }) {
+  const adjustment = getConditionStrengthAdjustment(player);
+  const roundedAdjustment = Math.round(adjustment * 10) / 10;
+  const values = [
+    { label: 'Energy', value: player.condition.energy, description: 'Restores over time; matches use energy.' },
+    { label: 'Match form', value: player.condition.matchForm, description: 'Improves by playing; gradually fades between matches.' },
+    { label: 'Morale', value: player.condition.morale, description: 'Changes with results and tournament expectations.' },
+  ];
+  return <View style={styles.card}>
+    <Text style={styles.sectionTitle}>{compact ? 'Your condition' : 'Condition'}</Text>
+    <Text style={styles.muted}>Higher is better. These values affect match performance.</Text>
+    <Text style={styles.body}>Current match strength: {roundedAdjustment > 0 ? '+' : ''}{roundedAdjustment} from condition</Text>
+    {values.map(({ label, value, description }) => <View key={label} style={local.conditionRow}>
+      <View style={styles.between}><Text style={styles.value}>{label}</Text><Text style={styles.value}>{Math.round(value)} / 100</Text></View>
+      {!compact && <Text style={styles.muted}>{description}</Text>}
+    </View>)}
+  </View>;
+}
+
+function LatestResults({ career, tournament, onMatch }: { career: Career; tournament: Tournament; onMatch: (matchId: string) => void }) {
   const completed = tournament.rounds.map((round, index) => ({ round, index }))
     .filter(({ round }) => round.some((match) => match.winnerId !== null));
   const latest = completed[completed.length - 1];
@@ -39,14 +59,20 @@ function LatestResults({ career, tournament }: { career: Career; tournament: Tou
   const heroWins = isFirst ? wins.player1 : wins.player2;
   const opponentWins = isFirst ? wins.player2 : wins.player1;
   const opponent = isFirst ? heroMatch.player2Id : heroMatch.player1Id;
-  return <View style={local.result}>
+  const heroWon = heroMatch.winnerId === career.heroId;
+  const hero = career.players.find((player) => player.id === career.heroId);
+  const endEnergy = heroMatch.endEnergy ? (isFirst ? heroMatch.endEnergy.player1 : heroMatch.endEnergy.player2) : null;
+  return <Pressable onPress={() => onMatch(heroMatch.id)} accessibilityRole="button" accessibilityLabel="Open latest match report" style={local.result}>
     <Text style={styles.eyebrow}>Your latest match · {heroMatch.winnerId === career.heroId ? 'Win' : 'Loss'}</Text>
     <View style={styles.between}>
       <View style={styles.grow}><Text style={styles.value}>vs {playerName(career, opponent)}</Text><Text style={styles.muted}>{roundNames[heroMatch.round - 1]}</Text></View>
       <Text style={local.resultScore}>{heroWins}–{opponentWins}</Text>
     </View>
     <Text style={styles.muted}>Games: {heroMatch.games.map((game) => isFirst ? `${game.player1}–${game.player2}` : `${game.player2}–${game.player1}`).join('  ·  ')}</Text>
-  </View>;
+    <Text style={styles.eyebrow}>Match effects before limits and tournament morale</Text>
+    <Text style={styles.muted}>End energy {endEnergy?.toFixed(1) ?? '—'} · Match form +{CONDITION.matchFormGain} · Morale {heroWon ? '+' : '−'}{CONDITION.matchMoraleChange}</Text>
+    <Text style={styles.eyebrow}>Open match report ›</Text>
+  </Pressable>;
 }
 
 function NextRound({ career, tournament }: { career: Career; tournament: Tournament }) {
@@ -72,7 +98,7 @@ export function TournamentActions({ tournament, commands }: { tournament: Tourna
 }
 
 export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: {
-  career: Career; commands: Commands; onTournament: (id: string) => void; onPlayer: (id: string) => void; onInbox?: () => void;
+  career: Career; commands: Commands; onTournament: (id: string, matchId?: string) => void; onPlayer: (id: string) => void; onInbox?: () => void;
 }) {
   const current = getNextTournament(career);
   const hero = career.players.find((player) => player.id === career.heroId);
@@ -89,6 +115,7 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
         <Text style={styles.statValue}>#{rank?.rank ?? '–'}</Text>
       </Pressable>
     </View>
+    <Condition player={hero} compact />
     {unread.length > 0 && <Pressable onPress={onInbox} disabled={!onInbox} accessibilityRole="button" accessibilityLabel={`View ${unread.length} unread updates`} style={styles.card}>
       <View style={styles.between}><Text style={styles.eyebrow}>Latest updates</Text><Text style={styles.value}>{unread.length} unread</Text></View>
       {unread.slice(0, 3).map((notification) => {
@@ -104,12 +131,12 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
     </Pressable>}
     {current ? <View style={styles.card}>
       <View style={styles.between}><Text style={styles.eyebrow}>{current.status === 'upcoming' ? 'Next tournament' : 'Current tournament'}</Text><StatusBadge tournament={current} /></View>
-      <Text style={styles.sectionTitle}>{current.name}</Text>
+      <Pressable onPress={() => onTournament(current.id)} accessibilityRole="button" accessibilityLabel={`Open ${current.name}`}><Text style={styles.sectionTitle}>{current.name} ›</Text></Pressable>
       <Text style={styles.muted}>{current.city}, {current.country} · Week {current.week}</Text>
       {current.status === 'upcoming' && <Text style={styles.muted}>Draw: week {current.week}, day {DRAW_DAY_OF_WEEK} · Matches: days {DRAW_DAY_OF_WEEK + 1}–{DRAW_DAY_OF_WEEK + roundNames.length}</Text>}
       {current.championId && <Text style={styles.value}>Champion: {playerName(career, current.championId)}</Text>}
       {heroAward && <Text style={styles.value}>{placementLabels[heroAward.placement]} · +{heroAward.points} points</Text>}
-      <LatestResults career={career} tournament={current} />
+      <LatestResults career={career} tournament={current} onMatch={(matchId) => onTournament(current.id, matchId)} />
       <NextRound career={career} tournament={current} />
       <TournamentActions tournament={current} commands={commands} />
       <Button onPress={() => onTournament(current.id)}>View tournament</Button>
@@ -136,17 +163,52 @@ export function CalendarView({ career, onTournament }: { career: Career; onTourn
   </View>;
 }
 
-function MatchDialog({ career, match, onDismiss, onPlayer }: { career: Career; match: Match | null; onDismiss: () => void; onPlayer: (id: string) => void }) {
+function MatchDialog({ career, tournament, match, onDismiss, onPlayer }: { career: Career; tournament: Tournament; match: Match | null; onDismiss: () => void; onPlayer: (id: string) => void }) {
+  const { height } = useWindowDimensions();
+  const [expanded, setExpanded] = useState<{ matchId: string; games: number[] } | null>(null);
   if (!match) return null;
   const wins = getGameWins(match);
-  return <Portal><Dialog visible onDismiss={onDismiss}>
-    <Dialog.Title>{roundNames[match.round - 1]} · {match.winnerId ? 'Result' : 'Match'}</Dialog.Title>
+  return <Portal><Dialog visible onDismiss={onDismiss} style={local.reportDialog}>
+    <Dialog.Title>Match report</Dialog.Title>
     <Dialog.Content>
-      {([match.player1Id, match.player2Id] as const).map((id, index) => <Pressable key={index} disabled={!id} accessibilityRole="button" accessibilityLabel={id ? `View ${playerName(career, id)}` : 'Player to be decided'} onPress={() => { if (id) { onDismiss(); onPlayer(id); } }} style={local.dialogPlayer}>
-        <Text style={[styles.grow, styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}{id !== null && match.winnerId === id ? ' · Winner' : ''}</Text>
-        {match.winnerId && <Text style={styles.statValue}>{index === 0 ? wins.player1 : wins.player2}</Text>}
-      </Pressable>)}
-      {match.games.length > 0 ? <Text style={styles.muted}>Game scores: {match.games.map((game) => `${game.player1}–${game.player2}`).join('  ·  ')}</Text> : <Text style={styles.muted}>This match has not been played.</Text>}
+      <ScrollView style={{ maxHeight: height * 0.6 }}>
+      <Text style={styles.muted}>{tournament.name} · {roundNames[match.round - 1]}</Text>
+      <View style={local.reportSection}>
+        <Text style={styles.eyebrow}>{match.winnerId ? 'Final result' : 'Upcoming match'}</Text>
+        {([match.player1Id, match.player2Id] as const).map((id, index) => <Pressable key={index} disabled={!id} accessibilityRole="button" accessibilityLabel={id ? `View ${playerName(career, id)}` : 'Player to be decided'} onPress={() => { if (id) { onDismiss(); onPlayer(id); } }} style={local.dialogPlayer}>
+          <View style={styles.grow}><Text style={[styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}</Text><Text style={styles.muted}>{id !== null && match.winnerId === id ? 'Winner' : id ? 'View player ›' : 'Awaiting player'}{match.endEnergy ? ` · End energy ${index === 0 ? match.endEnergy.player1.toFixed(1) : match.endEnergy.player2.toFixed(1)}` : ''}</Text></View>
+          {match.winnerId && <Text style={styles.statValue}>{index === 0 ? wins.player1 : wins.player2}</Text>}
+        </Pressable>)}
+      </View>
+      {match.games.length > 0 ? <View style={local.reportSection}>
+        <Text style={styles.eyebrow}>Game scores</Text>
+        <View style={local.gameScores}>{match.games.map((game, index) => <View key={index} style={local.gameScore}><Text style={styles.muted}>Game {index + 1}</Text><Text style={styles.value}>{game.player1}–{game.player2}</Text></View>)}</View>
+        <Text style={styles.eyebrow}>Point by point</Text>
+        {match.games.map((game, index) => {
+          const isExpanded = expanded?.matchId === match.id && expanded.games.includes(index);
+          let player1 = 0;
+          let player2 = 0;
+          const points = game.points.map((winner, pointIndex) => {
+            if (winner === 1) player1++; else player2++;
+            return { winner, pointIndex, player1, player2 };
+          });
+          return <View key={index} style={local.pointGame}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: isExpanded }} accessibilityLabel={`Game ${index + 1}, ${game.player1} to ${game.player2}, point breakdown`} onPress={() => setExpanded((current) => {
+              const games = current?.matchId === match.id ? current.games : [];
+              return { matchId: match.id, games: games.includes(index) ? games.filter((item) => item !== index) : [...games, index] };
+            })} style={local.pointToggle}>
+              <Text style={styles.value}>Game {index + 1} · {game.player1}–{game.player2}</Text>
+            </Pressable>
+            {isExpanded && <View style={local.pointGrid} accessibilityLabel={`Game ${index + 1} point scores`}>
+              {points.map((point) => <View key={point.pointIndex} style={local.pointCell} accessible accessibilityLabel={`Point ${point.pointIndex + 1}, ${playerName(career, point.winner === 1 ? match.player1Id : match.player2Id)} scored, ${point.player1} to ${point.player2}`}>
+                <Text style={styles.muted}>{point.pointIndex + 1}</Text>
+                <Text style={styles.value}>{point.player1}–{point.player2}</Text>
+              </View>)}
+            </View>}
+          </View>;
+        })}
+      </View> : <Text style={local.reportSection}>This match has not been played.</Text>}
+      </ScrollView>
     </Dialog.Content>
     <Dialog.Actions><Button onPress={onDismiss}>Close</Button></Dialog.Actions>
   </Dialog></Portal>;
@@ -173,7 +235,7 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
       <Text style={styles.muted}>Draw: day {DRAW_DAY_OF_WEEK} · Matches: days {DRAW_DAY_OF_WEEK + 1}–{DRAW_DAY_OF_WEEK + roundNames.length} of week {tournament.week}</Text>
       {tournament.heroEntered !== null && <Text style={styles.muted}>{tournament.status === 'upcoming' ? (tournament.heroEntered ? 'You are entered' : 'Entry withdrawn') : (tournament.heroEntered ? 'You entered this tournament' : 'You did not enter this tournament')}</Text>}
       {tournament.championId && <Text style={styles.value}>Champion: {playerName(career, tournament.championId)}</Text>}
-      <LatestResults career={career} tournament={tournament} />
+      <LatestResults career={career} tournament={tournament} onMatch={(matchId) => setSelectedMatch(tournament.rounds.flat().find((match) => match.id === matchId) ?? null)} />
       <NextRound career={career} tournament={tournament} />
       <TournamentActions tournament={tournament} commands={commands} />
     </View>
@@ -181,9 +243,9 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
       {(['draw', 'players', 'results'] as const).map((value) => <Chip key={value} selected={section === value} onPress={() => setSection(value)}>{value === 'draw' ? 'Draw' : value === 'players' ? 'Players' : 'Results'}</Chip>)}
     </View>
     {section === 'draw' && (tournament.rounds.length === 0 ? <Text style={local.empty}>The draw appears when this tournament starts.</Text> : <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Tournament rounds"><View style={styles.row}>
+      <View style={styles.wrap} accessibilityLabel="Tournament rounds">
         {roundNames.map((name, index) => <Chip key={name} selected={roundIndex === index} onPress={() => setRoundIndex(index)}>{name}</Chip>)}
-      </View></ScrollView>
+      </View>
       <View style={styles.between}><Text style={styles.sectionTitle}>{roundNames[roundIndex]}</Text><Text style={styles.muted}>Day {DRAW_DAY_OF_WEEK + roundIndex + 1}</Text></View>
       {round.map((match, index) => {
         const wins = getGameWins(match);
@@ -200,7 +262,7 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
     </>)}
     {section === 'players' && (tournament.seeds.length === 0 ? <Text style={local.empty}>Players are selected when the draw is made.</Text> : tournament.seeds.map((id, index) => <Pressable key={id} onPress={() => onPlayer(id)} accessibilityRole="button" accessibilityLabel={`Seed ${index + 1}, ${playerName(career, id)}`} style={local.listRow}><Text style={styles.rank}>{index + 1}</Text><Text style={[styles.value, styles.grow]}>{playerName(career, id)}{id === career.heroId ? ' · You' : ''}</Text><Text style={styles.muted}>Seed</Text></Pressable>))}
     {section === 'results' && (awards.length === 0 ? <Text style={local.empty}>Final placements and points appear when the tournament is complete.</Text> : awards.map((award) => <Pressable key={award.playerId} onPress={() => onPlayer(award.playerId)} accessibilityRole="button" accessibilityLabel={`${playerName(career, award.playerId)}, ${placementLabels[award.placement]}, ${award.points} points`} style={local.listRow}><View style={styles.grow}><Text style={styles.value}>{playerName(career, award.playerId)}{award.playerId === career.heroId ? ' · You' : ''}</Text><Text style={styles.muted}>{placementLabels[award.placement] ?? award.placement}</Text></View><Text style={styles.value}>+{award.points} pts</Text></Pressable>))}
-    <MatchDialog career={career} match={selectedMatch} onDismiss={() => setSelectedMatch(null)} onPlayer={onPlayer} />
+    <MatchDialog career={career} tournament={tournament} match={selectedMatch} onDismiss={() => setSelectedMatch(null)} onPlayer={onPlayer} />
   </View>;
 }
 
@@ -216,28 +278,94 @@ export function RankingsView({ career, onPlayer }: { career: Career; onPlayer: (
   </View>;
 }
 
-export function PlayerView({ career, player }: { career: Career; player: Player; onBack: () => void }) {
+const countryCodes: Record<string, string> = {
+  Australia: 'au', Canada: 'ca', Denmark: 'dk', Egypt: 'eg', England: 'gb', France: 'fr', Germany: 'de',
+  India: 'in', Malaysia: 'my', 'New Zealand': 'nz', Pakistan: 'pk', Spain: 'es', 'United States': 'us',
+};
+
+// Native fallback images from https://flagpedia.net/download/api.
+const nativeFlags: Record<string, number> = {
+  au: require('../assets/flags/au.png'), ca: require('../assets/flags/ca.png'), dk: require('../assets/flags/dk.png'),
+  eg: require('../assets/flags/eg.png'), gb: require('../assets/flags/gb.png'), fr: require('../assets/flags/fr.png'),
+  de: require('../assets/flags/de.png'), in: require('../assets/flags/in.png'), my: require('../assets/flags/my.png'),
+  nz: require('../assets/flags/nz.png'), pk: require('../assets/flags/pk.png'), es: require('../assets/flags/es.png'),
+  us: require('../assets/flags/us.png'),
+};
+
+function CountryFlag({ country }: { country: string }) {
+  const code = countryCodes[country];
+  if (!code) return null;
+  if (Platform.OS === 'web') return createElement('span', { className: `fi fi-${code}`, 'aria-hidden': true, style: { fontSize: 18 } });
+  return <Image source={nativeFlags[code]} style={local.flag} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+function playerStatColor(value: number): string {
+  if (value >= 60) return colors.accent;
+  if (value >= 45) return '#f2d479';
+  if (value >= 30) return '#ffb77a';
+  return colors.error;
+}
+
+export function PlayerView({ career, player, onMatch }: { career: Career; player: Player; onMatch: (tournamentId: string, matchId: string) => void }) {
   const entry = getRankings(career).find((item) => item.player.id === player.id);
-  return <View style={styles.list}>
-    <View style={styles.card}>
-      <Text style={styles.eyebrow}>{player.isHero ? 'Your player' : 'Player profile'}</Text>
-      <Text style={styles.title}>{player.name}</Text>
-      <Text style={styles.muted}>{player.country} · {player.age} years old</Text>
-      <View style={styles.between}><View><Text style={styles.eyebrow}>World rank</Text><Text style={styles.statValue}>#{entry?.rank ?? '–'}</Text></View><View><Text style={styles.eyebrow}>Ranking points</Text><Text style={styles.statValue}>{entry?.points ?? 0}</Text></View></View>
-    </View>
-    <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Core skills</Text>
-      {(['technical', 'physical', 'mental'] as const).map((skill) => <View key={skill} style={styles.between}><Text style={styles.body}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={styles.statValue}>{player.skills[skill]}</Text></View>)}
-    </View>
-    <View style={local.group}>
-      <Text style={styles.sectionTitle}>Ranking points</Text><Text style={styles.muted}>Results in the current ranking period.</Text>
-      {!entry?.awards.length && <Text style={local.empty}>No ranking points earned yet.</Text>}
-      {entry?.awards.map((award) => <View key={award.tournamentId} style={local.listRow}><View style={styles.grow}><Text style={styles.value}>{career.tournaments.find((item) => item.id === award.tournamentId)?.name ?? 'Tournament'}</Text><Text style={styles.muted}>{placementLabels[award.placement] ?? award.placement}</Text></View><Text style={styles.value}>{award.points} pts</Text></View>)}
-    </View>
+  const matches = career.tournaments.flatMap((tournament) => tournament.rounds.flatMap((round) => round
+    .filter((match) => match.winnerId && (match.player1Id === player.id || match.player2Id === player.id))
+    .map((match) => ({ tournament, match }))))
+    .sort((a, b) => b.tournament.absoluteWeek - a.tournament.absoluteWeek || b.match.round - a.match.round);
+  const victories = matches.filter(({ match }) => match.winnerId === player.id).length;
+  return <View style={local.playerCard}>
+      <View style={styles.between}><View style={styles.grow}><Text style={local.playerName}>{player.name}</Text><View style={local.countryRow}><CountryFlag country={player.country} /><Text style={local.playerMuted}>{player.country}</Text></View></View><View style={local.rankBadge}><Text style={local.rankBadgeText}>WR {entry?.rank ?? '–'} | {(entry?.points ?? 0).toLocaleString()}</Text></View></View>
+      <View style={local.playerFacts}>
+        <View style={local.fact}><Text style={local.playerMuted}>Age</Text><Text style={local.playerText}>⌛ {player.age}</Text></View>
+        <View style={local.fact}><Text style={local.playerMuted}>Ranking</Text><Text style={local.playerText}>📈 WR {entry?.rank ?? '–'}</Text></View>
+        <View style={local.fact}><Text style={local.playerMuted}>Record</Text><Text style={local.playerText}>📒 {victories}–{matches.length - victories}</Text></View>
+      </View>
+      {(['technical', 'physical', 'mental'] as const).map((skill) => <View key={skill} style={local.skillRow}>
+        <View style={styles.between}><Text style={local.playerMuted}>{skill.charAt(0).toUpperCase() + skill.slice(1)}</Text><Text style={{ color: playerStatColor(player.skills[skill]) }}>{player.skills[skill]}%</Text></View>
+        <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill]}%` }]} /></View>
+      </View>)}
+      <View style={local.conditionCards}>
+        {([['⚡', 'Energy', player.condition.energy], ['✨', 'Morale', player.condition.morale], ['🔥', 'Match form', player.condition.matchForm]] as const).map(([icon, label, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: playerStatColor(value) }]}>{icon} {Math.round(value)}%</Text></View>)}
+      </View>
+      <Text style={local.playerMuted}>Match strength: {getConditionStrengthAdjustment(player) > 0 ? '+' : ''}{Math.round(getConditionStrengthAdjustment(player) * 10) / 10} from condition</Text>
+      <Text style={local.playerSection}>📚  RECENT MATCHES</Text>
+      {matches.length === 0 && <Text style={local.playerMuted}>No matches played yet.</Text>}
+      {matches.slice(0, 5).map(({ tournament, match }) => {
+        const first = match.player1Id === player.id;
+        const wins = getGameWins(match);
+        const won = match.winnerId === player.id;
+        return <Pressable key={match.id} onPress={() => onMatch(tournament.id, match.id)} accessibilityRole="button" accessibilityLabel={`View match against ${playerName(career, first ? match.player2Id : match.player1Id)}, ${won ? 'won' : 'lost'}`} style={[local.recentMatch, { borderLeftColor: won ? colors.accent : colors.error }]}>
+          <View style={styles.grow}><Text style={local.playerValue}>{playerName(career, first ? match.player2Id : match.player1Id)}</Text><Text style={local.playerMuted}>{tournament.name} · {roundNames[match.round - 1]}</Text></View>
+          <Text style={[local.playerValue, { color: won ? colors.accent : colors.error }]}>{first ? wins.player1 : wins.player2}–{first ? wins.player2 : wins.player1}</Text>
+        </Pressable>;
+      })}
+      <Text style={local.playerSection}>🏆  RANKING POINTS</Text>
+      {!entry?.awards.length && <Text style={local.playerMuted}>No ranking points earned yet.</Text>}
+      {entry?.awards.map((award) => <View key={award.tournamentId} style={local.recentMatch}><View style={styles.grow}><Text style={local.playerValue}>{career.tournaments.find((item) => item.id === award.tournamentId)?.name ?? 'Tournament'}</Text><Text style={local.playerMuted}>{placementLabels[award.placement] ?? award.placement}</Text></View><Text style={local.playerValue}>+{award.points} pts</Text></View>)}
   </View>;
 }
 
 const local = StyleSheet.create({
+  conditionRow: { gap: 2, paddingTop: 4 },
+  playerCard: { backgroundColor: colors.surface, padding: 20, gap: 12, borderRadius: 12 },
+  playerName: { color: colors.ink, fontSize: 22, fontWeight: '800' },
+  playerText: { color: colors.ink, fontSize: 14 },
+  playerValue: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  playerMuted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  playerSection: { color: colors.accent, fontWeight: '700', fontSize: 12, letterSpacing: 0.6, borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 8, marginTop: 6 },
+  rankBadge: { backgroundColor: colors.accentSoft, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 },
+  rankBadgeText: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },
+  flag: { width: 24, height: 18, resizeMode: 'contain' },
+  playerFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 6 },
+  fact: { minWidth: 140, flexGrow: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  skillRow: { gap: 6 },
+  skillBar: { height: 18, borderRadius: 9, overflow: 'hidden', backgroundColor: colors.border },
+  skillFill: { height: '100%', backgroundColor: colors.accent },
+  conditionCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  conditionCard: { flexGrow: 1, minWidth: 90, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised, borderRadius: 5, padding: 10 },
+  conditionValue: { fontWeight: '700', fontSize: 15 },
+  recentMatch: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised, borderLeftWidth: 2, borderRadius: 5, padding: 10 },
   heroStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   result: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 12, gap: 4, marginVertical: 4 },
   resultScore: { color: colors.ink, fontSize: 28, fontWeight: '800' },
@@ -247,7 +375,16 @@ const local = StyleSheet.create({
   match: { backgroundColor: colors.surface, borderRadius: 12, padding: 12, gap: 3 },
   heroMatch: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 9 },
   matchPlayer: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dialogPlayer: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reportDialog: { width: '90%', maxWidth: 520, alignSelf: 'center' },
+  reportSection: { marginTop: 18, gap: 8, color: colors.muted },
+  dialogPlayer: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+  gameScores: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gameScore: { minWidth: 76, flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10, gap: 2 },
+  pointGame: { gap: 6, marginTop: 6 },
+  pointToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+  pointGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  pointCell: { minWidth: 56, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  pointWinner: { color: colors.accent, fontSize: 11, fontWeight: '700' },
   updateRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 8 },
   empty: { color: colors.muted, paddingVertical: 16, lineHeight: 21 },
 });

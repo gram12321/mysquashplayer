@@ -32,7 +32,7 @@ Module._load = function (request, parent, isMain) {
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { careerStorage } = require('../../game/persistence/careerStorage.ts');
-const { createCareer } = require('../../game/core/index.ts');
+const { createCareer, advanceDay, setTournamentEntry } = require('../../game/core/index.ts');
 const hero = { name: 'Test Player', country: 'Denmark', age: 25,
   skills: { technical: 50, physical: 50, mental: 50 } };
 
@@ -40,6 +40,15 @@ test('save validates and round-trips the current career shape', async () => {
   payload = null;
   assert.equal(await careerStorage.load(), null);
   const career = createCareer(hero, 1);
+  await careerStorage.save(career);
+  assert.deepEqual(await careerStorage.load(), career);
+});
+
+test('completed point histories survive storage and resume', async () => {
+  let career = createCareer(hero, 1);
+  career = setTournamentEntry(career, career.tournaments[0].id, true);
+  career = advanceDay(advanceDay(career));
+  assert.ok(career.tournaments[0].rounds[0][0].games[0].points.length > 0);
   await careerStorage.save(career);
   assert.deepEqual(await careerStorage.load(), career);
 });

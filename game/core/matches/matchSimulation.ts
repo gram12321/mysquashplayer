@@ -1,4 +1,5 @@
 import type { Player } from '../players/PlayerTypes';
+import { fatiguePlayerForPoint, getConditionStrengthAdjustment } from '../players/playerOperations';
 import type { RandomStream } from '../random';
 import { GAMES_TO_WIN, MAX_POINT_PROBABILITY, MIN_POINT_PROBABILITY, POINTS_TO_WIN_GAME, POINT_PROBABILITY_DIVISOR } from './MatchConstants';
 import type { GameScore, Match } from './MatchTypes';
@@ -14,26 +15,30 @@ export function pointWinProbability(player1: Player, player2: Player): number {
   const strength = (player: Player) => {
     const values = [player.skills.technical, player.skills.physical, player.skills.mental];
     if (values.some(value => !Number.isInteger(value) || value < 1 || value > 100)) throw new Error('Invalid player skills.');
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
+    return values.reduce((sum, value) => sum + value, 0) / values.length
+      + getConditionStrengthAdjustment(player);
   };
   return Math.max(MIN_POINT_PROBABILITY, Math.min(MAX_POINT_PROBABILITY,
     0.5 + (strength(player1) - strength(player2)) / POINT_PROBABILITY_DIVISOR));
 }
 
-export function simulateMatch(player1: Player, player2: Player, random: RandomStream): { winnerId: string; games: GameScore[] } {
+export function simulateMatch(player1: Player, player2: Player, random: RandomStream): { winnerId: string; games: GameScore[]; player1: Player; player2: Player; endEnergy: { player1: number; player2: number } } {
   if (player1.id === player2.id) throw new Error('A player cannot play against themselves.');
-  const probability = pointWinProbability(player1, player2);
   const games: GameScore[] = [];
   let wins1 = 0;
   let wins2 = 0;
   while (wins1 < GAMES_TO_WIN && wins2 < GAMES_TO_WIN) {
     let score1 = 0;
     let score2 = 0;
+    const points: (1 | 2)[] = [];
     while (Math.max(score1, score2) < POINTS_TO_WIN_GAME || Math.abs(score1 - score2) < 2) {
-      if (random.next() < probability) score1++; else score2++;
+      if (random.next() < pointWinProbability(player1, player2)) { score1++; points.push(1); } else { score2++; points.push(2); }
+      player1 = fatiguePlayerForPoint(player1);
+      player2 = fatiguePlayerForPoint(player2);
     }
-    games.push({ player1: score1, player2: score2 });
+    games.push({ player1: score1, player2: score2, points });
     if (score1 > score2) wins1++; else wins2++;
   }
-  return { winnerId: wins1 === GAMES_TO_WIN ? player1.id : player2.id, games };
+  return { winnerId: wins1 === GAMES_TO_WIN ? player1.id : player2.id, games, player1, player2,
+    endEnergy: { player1: player1.condition.energy, player2: player2.condition.energy } };
 }

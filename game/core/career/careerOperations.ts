@@ -1,5 +1,5 @@
 import type { HeroInput } from '../players/PlayerTypes';
-import { createPlayers } from '../players/playerOperations';
+import { applyMatchCondition, applyTournamentMorale, createPlayers, recoverPlayerForDay } from '../players/playerOperations';
 import { createRandom } from '../random';
 import { getRankings } from '../rankings/rankingOperations';
 import { DRAW_DAY_OF_WEEK } from '../tournaments/TournamentConstants';
@@ -47,7 +47,7 @@ export function advanceDay(career: Career): Career {
   const dayOfWeek = ((absoluteDay - 1) % DAYS_PER_WEEK) + 1;
   const newSeason = season !== career.season;
   let next: Career = { ...career, absoluteDay, absoluteWeek, season, week, dayOfWeek,
-    players: newSeason ? career.players.map(player => ({ ...player, age: player.age + 1 })) : career.players,
+    players: career.players.map(player => { const recovered = recoverPlayerForDay(player); return newSeason ? { ...recovered, age: recovered.age + 1 } : recovered; }),
     tournaments: newSeason ? [...career.tournaments, ...createSeason(season)] : career.tournaments };
   const scheduled = next.tournaments.find(tournament => {
     const offset = absoluteDay - getTournamentDrawDay(tournament);
@@ -65,7 +65,19 @@ export function advanceDay(career: Career): Career {
     messages.push(notification('draw', absoluteDay, tournament.id));
     if (scheduled.heroEntered === null) messages.push(notification('missedEntry', absoluteDay, tournament.id));
   } else {
-    tournament = playRound(scheduled, next.players, random);
+    const roundResult = playRound(scheduled, next.players, random);
+    tournament = roundResult.tournament;
+    const matches = tournament.rounds[offset - 1];
+    next = { ...next, players: roundResult.players.map(player => {
+      const match = matches.find(item => item.player1Id === player.id || item.player2Id === player.id);
+      return match ? applyMatchCondition(player, match.winnerId === player.id) : player;
+    }) };
+    if (tournament.status === 'completed') {
+      next = { ...next, players: next.players.map(player => {
+        const award = tournament.awards.find(item => item.playerId === player.id);
+        return award ? applyTournamentMorale(player, tournament.seeds.indexOf(player.id) + 1, award.placement) : player;
+      }) };
+    }
     const heroMatch = tournament.rounds[offset - 1].find(match => match.player1Id === next.heroId || match.player2Id === next.heroId);
     if (heroMatch) messages.push(notification('heroMatch', absoluteDay, tournament.id, heroMatch.id));
     if (tournament.status === 'completed') messages.push(notification('tournamentComplete', absoluteDay, tournament.id));

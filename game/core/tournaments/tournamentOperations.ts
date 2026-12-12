@@ -38,7 +38,7 @@ export function createDraw(tournament: Tournament, players: Player[], rankedPlay
     id: `${tournament.id}-r${roundIndex + 1}-m${matchIndex + 1}`, round: roundIndex + 1,
     player1Id: roundIndex === 0 ? seeds[SEED_ORDER[matchIndex * 2] - 1] : null,
     player2Id: roundIndex === 0 ? seeds[SEED_ORDER[matchIndex * 2 + 1] - 1] : null,
-    winnerId: null, games: [],
+    winnerId: null, endEnergy: null, games: [],
   })));
   return { ...tournament, status: 'inProgress', heroEntered: enterHero, entrants, seeds, rounds };
 }
@@ -47,12 +47,13 @@ function awardFor(tournament: Tournament, playerId: string, placement: Placement
   return { playerId, placement, points: PLACEMENT_POINTS[placement], tournamentId: tournament.id, absoluteWeek: tournament.absoluteWeek };
 }
 
-export function playRound(tournament: Tournament, players: Player[], random: RandomStream): Tournament {
+export function playRound(tournament: Tournament, players: Player[], random: RandomStream): { tournament: Tournament; players: Player[] } {
   if (tournament.status !== 'inProgress') throw new Error('Tournament is not in progress.');
-  const rounds = tournament.rounds.map(round => round.map(match => ({ ...match, games: match.games.map(game => ({ ...game })) })));
+  const rounds = tournament.rounds.map(round => round.map(match => ({ ...match, games: match.games.map(game => ({ ...game, points: [...game.points] })) })));
   const roundIndex = rounds.findIndex(round => round.some(match => match.winnerId === null));
   if (roundIndex < 0) throw new Error('Tournament has no remaining matches.');
   const round = rounds[roundIndex];
+  const updatedPlayers = new Map<string, Player>();
   if (round.some(match => match.winnerId !== null || !match.player1Id || !match.player2Id)) {
     throw new Error('The next round is not ready to simulate.');
   }
@@ -62,7 +63,10 @@ export function playRound(tournament: Tournament, players: Player[], random: Ran
     const player2 = players.find(player => player.id === match.player2Id);
     if (!player1 || !player2) throw new Error('Tournament references an unknown player.');
     const result = simulateMatch(player1, player2, random);
+    updatedPlayers.set(player1.id, result.player1);
+    updatedPlayers.set(player2.id, result.player2);
     match.winnerId = result.winnerId;
+    match.endEnergy = result.endEnergy;
     match.games = result.games;
     if (roundIndex < rounds.length - 1) {
       const next = rounds[roundIndex + 1][Math.floor(index / 2)];
@@ -75,7 +79,8 @@ export function playRound(tournament: Tournament, players: Player[], random: Ran
       }
     }
   }
-  if (roundIndex !== rounds.length - 1) return { ...tournament, rounds };
+  const nextPlayers = players.map(player => updatedPlayers.get(player.id) ?? player);
+  if (roundIndex !== rounds.length - 1) return { tournament: { ...tournament, rounds }, players: nextPlayers };
   if (tournament.awards.length !== 0 || tournament.championId !== null) throw new Error('Tournament was already awarded.');
   const placements: Placement[] = ['firstRound', 'quarterfinalist', 'semifinalist', 'finalist'];
   const awards: RankingAward[] = [];
@@ -87,5 +92,5 @@ export function playRound(tournament: Tournament, players: Player[], random: Ran
   const championId = rounds[3][0].winnerId;
   if (!championId) throw new Error('Tournament has no champion.');
   awards.push(awardFor(tournament, championId, 'champion'));
-  return { ...tournament, rounds, status: 'completed', championId, awards };
+  return { tournament: { ...tournament, rounds, status: 'completed', championId, awards }, players: nextPlayers };
 }

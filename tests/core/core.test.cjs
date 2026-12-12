@@ -138,7 +138,8 @@ test('read state is durable and incompatible schedules, notices and old saves ar
 
 test('seeded match balance at gaps 0, 10 and 20', () => {
   const player = (id, skill) => ({ id, name: id, country: 'Denmark', age: 25, isHero: false,
-    skills: { technical: skill, physical: skill, mental: skill } });
+    skills: { technical: skill, physical: skill, mental: skill },
+    condition: { energy: 100, matchForm: 70, morale: 50 } });
   const count = 3000;
   const random = core.createRandom(43821);
   const rates = [0, 10, 20].map(gap => {
@@ -156,4 +157,37 @@ test('seeded match balance at gaps 0, 10 and 20', () => {
   });
   assert.ok(rates[0] > 0.46 && rates[0] < 0.54);
   assert.ok(rates[1] > rates[0] && rates[2] > rates[1]);
+});
+
+test('point histories reproduce game scores and reject invalid saved sequences', () => {
+  let career = core.createCareer(hero, 4);
+  career = core.setTournamentEntry(career, career.tournaments[0].id, true);
+  career = core.advanceDay(core.advanceDay(career));
+  const matches = career.tournaments[0].rounds[0];
+  for (const match of matches) {
+    for (const game of match.games) {
+      let a = 0, b = 0;
+      for (const [index, winner] of game.points.entries()) {
+        assert.ok(winner === 1 || winner === 2);
+        if (winner === 1) a++; else b++;
+        if (index < game.points.length - 1) {
+          assert.ok(Math.max(a, b) < 11 || Math.abs(a - b) < 2, 'game cannot continue after a win');
+        }
+      }
+      assert.equal(a, game.player1);
+      assert.equal(b, game.player2);
+    }
+  }
+  validate(career);
+  const copy = () => JSON.parse(JSON.stringify(career));
+  const missing = copy(); delete missing.tournaments[0].rounds[0][0].games[0].points;
+  const invalid = copy(); invalid.tournaments[0].rounds[0][0].games[0].points[0] = 3;
+  const mismatch = copy(); mismatch.tournaments[0].rounds[0][0].games[0].points.pop();
+  const early = copy();
+  const game = early.tournaments[0].rounds[0].flatMap(match => match.games).find(g => Math.min(g.player1, g.player2) > 0);
+  assert.ok(game);
+  const winner = game.player1 > game.player2 ? 1 : 2;
+  const loser = winner === 1 ? 2 : 1;
+  game.points = [...Array(11).fill(winner), ...Array(winner === 1 ? game.player2 : game.player1).fill(loser), ...Array((winner === 1 ? game.player1 : game.player2) - 11).fill(winner)];
+  for (const bad of [missing, invalid, mismatch, early]) assert.throws(() => core.validateCareer(bad));
 });

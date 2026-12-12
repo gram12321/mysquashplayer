@@ -12,7 +12,8 @@ This document records approved product decisions and open questions, not impleme
 - Time advances manually by in-game day, with no real-time catch-up. Tournament draws and rounds progress automatically on their scheduled days; an event is skipped if its entry deadline passes without entry. Persist the current career locally. Numeric balance remains provisional and subject to playtesting.
 - Use a local in-game inbox to report consequential events as time advances, with links back to the relevant competition. This is part of the career, not an operating-system notification or a cloud service.
 - The portrait-phone interface centres on Today, Tour, Rankings and Player. It prioritizes the current decision and advancement, makes tournament draws and match scores easy to inspect, and uses a compact dark sports-broadcast visual direction.
-- Training, skill progression, subskills, fatigue, fitness, form, finances, tactics, and detailed match analytics are outside the first slice.
+- Player condition comprises energy, match form and morale. Higher is better for each; each point consumes energy, with physical skill and match form moderating fatigue. Energy affects subsequent point outcomes. Time restores energy at an age-dependent rate, gradually reduces match form and returns morale toward neutral. Matches build match form and change morale; tournament morale also reflects finishing above or below the expectation of the draw seed. Apply the same rules to the hero and NPCs.
+- Training, skill progression, subskills, a separate long-term form meter, finances, tactics, and detailed match analytics remain outside the current slice.
 
 ## Code ownership boundaries
 
