@@ -1,19 +1,20 @@
 import { StyleSheet } from 'react-native';
 
 export const colors = {
-  ink: '#15263b', muted: '#66778b', accent: '#145d55', accentSoft: '#e5f4ed',
-  background: '#f4f6f7', surface: '#ffffff', border: '#d9e3e3', warm: '#f8ead2',
+  ink: '#f4f5ef', muted: '#aab5b4', accent: '#c9f35a', accentSoft: '#303c28',
+  background: '#111619', surface: '#1c2428', raised: '#263136', border: '#38464a', warm: '#3c3528',
+  onAccent: '#1a250c', error: '#ffb4ab', errorSurface: '#402625',
 };
 
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   screen: { flex: 1 },
   content: { padding: 18, paddingBottom: 36, gap: 14, maxWidth: 700, width: '100%', alignSelf: 'center' },
-  header: { backgroundColor: colors.accent, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18, gap: 4 },
-  headerEyebrow: { color: '#b5e3d3', fontSize: 11, fontWeight: '700', letterSpacing: 1.6 },
-  headerTitle: { color: '#ffffff', fontWeight: '800', fontSize: 24 },
-  headerSubtitle: { color: '#d9eee8', fontSize: 13 },
-  intro: { paddingVertical: 20, gap: 8 },
+  header: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18, gap: 4 },
+  headerEyebrow: { color: colors.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1.6 },
+  headerTitle: { color: colors.ink, fontWeight: '800', fontSize: 24 },
+  headerSubtitle: { color: colors.muted, fontSize: 13 },
+  intro: { paddingVertical: 12, gap: 8 },
   eyebrow: { color: colors.accent, fontWeight: '800', letterSpacing: 1, fontSize: 11, textTransform: 'uppercase' },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800' },
   sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800' },
@@ -34,10 +35,16 @@ export const styles = StyleSheet.create({
   badge: { alignSelf: 'flex-start', backgroundColor: colors.accentSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
   badgeText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
   heroBadge: { color: colors.accent, fontWeight: '700', fontSize: 12 },
-  error: { borderColor: '#c85252', backgroundColor: '#fff2f1' },
-  errorText: { color: '#9b2929' },
+  error: { borderColor: colors.error, backgroundColor: colors.errorSurface },
+  errorText: { color: colors.error },
   matchRow: { paddingVertical: 5, flexDirection: 'row', gap: 10, alignItems: 'center' },
   winner: { color: colors.accent, fontWeight: '800' },
   button: { borderRadius: 10 },
   buttonContent: { minHeight: 46 },
+  countryOption: { minHeight: 48, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },
+  skillBlock: { gap: 2, paddingTop: 8 },
+  skillTrackTouch: { height: 44, justifyContent: 'center' },
+  skillTrack: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  skillTrackFill: { height: 6, backgroundColor: colors.accent, borderRadius: 3 },
+  skillThumb: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, marginLeft: -9 },
 });

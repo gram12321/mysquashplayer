@@ -1,5 +1,6 @@
 export const FIELD_SIZE = 16;
 export const EVENT_WEEKS = [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49] as const;
+export const DRAW_DAY_OF_WEEK = 2;
 /** One-based seeds, in bracket order. */
 export const SEED_ORDER = [1, 16, 8, 9, 4, 13, 5, 12, 3, 14, 6, 11, 7, 10, 2, 15] as const;
 export const TOURNAMENT_CATALOGUE = [

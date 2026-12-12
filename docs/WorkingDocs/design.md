@@ -9,7 +9,9 @@ This document records approved product decisions and open questions, not impleme
 - Backend services, accounts, cloud sync, iOS, and web release are deferred without explicit approval.
 - This project is early development and not live. Do not add save versions, migrations, legacy fallbacks, or compatibility layers. Incompatible or malformed data must fail visibly or be deliberately reset, not silently replaced while retained.
 - The first playable slice is a fixed-skill competition loop: create one hero and an NPC field, enter or skip generated tournaments, simulate a single-elimination draw, follow rankings, and resume the local career. Technical, physical, and mental are the only player skills in this slice.
-- Use a turn-based season and automatic NPC/tournament creation. Persist the current career locally. The approved starting rules and implementation scope are captured in the [initial game-loop plan](../../plans/initial-game-loop.md); numeric balance is provisional and subject to playtesting.
+- Time advances manually by in-game day, with no real-time catch-up. Tournament draws and rounds progress automatically on their scheduled days; an event is skipped if its entry deadline passes without entry. Persist the current career locally. Numeric balance remains provisional and subject to playtesting.
+- Use a local in-game inbox to report consequential events as time advances, with links back to the relevant competition. This is part of the career, not an operating-system notification or a cloud service.
+- The portrait-phone interface centres on Today, Tour, Rankings and Player. It prioritizes the current decision and advancement, makes tournament draws and match scores easy to inspect, and uses a compact dark sports-broadcast visual direction.
 - Training, skill progression, subskills, fatigue, fitness, form, finances, tactics, and detailed match analytics are outside the first slice.
 
 ## Code ownership boundaries

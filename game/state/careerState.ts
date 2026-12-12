@@ -1,11 +1,11 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import {
-  advanceToNextEvent,
+  advanceDay,
   createCareer,
-  simulateNextRound,
-  simulateTournament,
-  startTournament,
+  markAllNotificationsRead,
+  markNotificationRead,
+  setTournamentEntry,
   type Career,
   type HeroInput,
 } from '../core';
@@ -18,10 +18,10 @@ export interface CareerStore {
   error: string | null;
   initialize(): Promise<void>;
   newCareer(input: HeroInput): Promise<void>;
-  startTournament(enterHero: boolean): Promise<void>;
-  simulateNextRound(): Promise<void>;
-  simulateTournament(): Promise<void>;
-  advanceToNextEvent(): Promise<void>;
+  setTournamentEntry(tournamentId: string, enterHero: boolean): Promise<void>;
+  advanceDay(): Promise<void>;
+  markNotificationRead(id: string): Promise<void>;
+  markAllNotificationsRead(): Promise<void>;
   resetCareer(): Promise<void>;
   clearError(): void;
 }
@@ -82,10 +82,10 @@ export function makeCareerStore(
           set({ busy: false });
         }
       },
-      startTournament: (enterHero) => runChange((career) => startTournament(career, enterHero)),
-      simulateNextRound: () => runChange(simulateNextRound),
-      simulateTournament: () => runChange(simulateTournament),
-      advanceToNextEvent: () => runChange(advanceToNextEvent),
+      setTournamentEntry: (tournamentId, enterHero) => runChange((career) => setTournamentEntry(career, tournamentId, enterHero)),
+      advanceDay: () => runChange(advanceDay),
+      markNotificationRead: (id) => runChange((career) => markNotificationRead(career, id)),
+      markAllNotificationsRead: () => runChange(markAllNotificationsRead),
       async resetCareer() {
         if (get().busy) return;
         set({ busy: true, error: null });

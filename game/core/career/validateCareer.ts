@@ -5,9 +5,9 @@ import {
 import { GAMES_TO_WIN, POINTS_TO_WIN_GAME } from '../matches/MatchConstants';
 import { PLACEMENT_POINTS } from '../rankings/RankingConstants';
 import type { Placement } from '../rankings/RankingTypes';
-import { EVENT_WEEKS, FIELD_SIZE, SEED_ORDER } from '../tournaments/TournamentConstants';
+import { DRAW_DAY_OF_WEEK, EVENT_WEEKS, FIELD_SIZE, SEED_ORDER } from '../tournaments/TournamentConstants';
 import { createSeason } from '../tournaments/tournamentOperations';
-import { WEEKS_PER_SEASON } from './CareerConstants';
+import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
 import type { Career } from './CareerTypes';
 
 function assert(condition: unknown): asserts condition {
@@ -32,9 +32,11 @@ export function validateCareer(value: unknown): Career {
   record(value);
   whole(value.season, 1, 100000);
   whole(value.week, 1, WEEKS_PER_SEASON);
+  whole(value.dayOfWeek, 1, DAYS_PER_WEEK);
   whole(value.absoluteWeek, 1, Number.MAX_SAFE_INTEGER);
+  whole(value.absoluteDay, 1, Number.MAX_SAFE_INTEGER);
   assert(value.absoluteWeek === (value.season - 1) * WEEKS_PER_SEASON + value.week);
-  assert((EVENT_WEEKS as readonly number[]).includes(value.week));
+  assert(value.absoluteDay === (value.absoluteWeek - 1) * DAYS_PER_WEEK + value.dayOfWeek);
   whole(value.randomState, 1, 0xffffffff);
   text(value.heroId);
   array(value.players); assert(value.players.length === NPC_COUNT + 1);
@@ -59,7 +61,9 @@ export function validateCareer(value: unknown): Career {
   }
   assert(heroes === 1 && ids.has(value.heroId));
   array(value.tournaments);
+  array(value.notifications);
   assert(value.tournaments.length === value.season * EVENT_WEEKS.length);
+  const expectedNotifications: { id: string; type: string; absoluteDay: number; tournamentId: string; matchId: string | null }[] = [];
   for (let eventIndex = 0; eventIndex < value.tournaments.length; eventIndex++) {
     const tournament = value.tournaments[eventIndex]; record(tournament);
     const season = Math.floor(eventIndex / EVENT_WEEKS.length) + 1;
@@ -68,15 +72,23 @@ export function validateCareer(value: unknown): Career {
       && tournament.city === template.city && tournament.week === template.week && tournament.season === season
       && tournament.absoluteWeek === template.absoluteWeek);
     assert(tournament.status === 'upcoming' || tournament.status === 'inProgress' || tournament.status === 'completed');
-    if (template.absoluteWeek < value.absoluteWeek) assert(tournament.status === 'completed');
-    if (template.absoluteWeek > value.absoluteWeek) assert(tournament.status === 'upcoming');
+    const drawDay = (template.absoluteWeek - 1) * DAYS_PER_WEEK + DRAW_DAY_OF_WEEK;
+    const offset = value.absoluteDay - drawDay;
+    assert(tournament.status === (offset < 0 ? 'upcoming' : offset < 4 ? 'inProgress' : 'completed'));
     array(tournament.entrants); array(tournament.seeds); array(tournament.rounds); array(tournament.awards);
     if (tournament.status === 'upcoming') {
-      assert(tournament.heroEntered === null && tournament.entrants.length === 0 && tournament.seeds.length === 0
+      assert((tournament.heroEntered === null || typeof tournament.heroEntered === 'boolean') && tournament.entrants.length === 0 && tournament.seeds.length === 0
         && tournament.rounds.length === 0 && tournament.awards.length === 0 && tournament.championId === null);
       continue;
     }
     assert(typeof tournament.heroEntered === 'boolean');
+    expectedNotifications.push({ id: `draw:${template.id}`, type: 'draw', absoluteDay: drawDay, tournamentId: template.id, matchId: null });
+    const hasMissedEntry = value.notifications.some(item => typeof item === 'object' && item !== null && !Array.isArray(item)
+      && (item as Record<string, unknown>).id === `missedEntry:${template.id}`);
+    if (hasMissedEntry) {
+      assert(!tournament.heroEntered);
+      expectedNotifications.push({ id: `missedEntry:${template.id}`, type: 'missedEntry', absoluteDay: drawDay, tournamentId: template.id, matchId: null });
+    }
     assert(tournament.entrants.length === FIELD_SIZE && tournament.seeds.length === FIELD_SIZE);
     const entrants = new Set<string>();
     for (const id of tournament.entrants) { playerId(id, ids); assert(!entrants.has(id)); entrants.add(id); }
@@ -87,6 +99,7 @@ export function validateCareer(value: unknown): Career {
     const winners: (string | null)[][] = [];
     const expectedAwards = new Map<string, Placement>();
     let sawUnplayedRound = false;
+    let completedRounds = 0;
     for (let roundIndex = 0; roundIndex < 4; roundIndex++) {
       const round = tournament.rounds[roundIndex]; array(round);
       const matchCount = FIELD_SIZE / (2 ** (roundIndex + 1)); assert(round.length === matchCount);
@@ -118,12 +131,18 @@ export function validateCareer(value: unknown): Career {
           || (wins2 === GAMES_TO_WIN && match.winnerId === match.player2Id));
         const loser = match.winnerId === match.player1Id ? match.player2Id : match.player1Id;
         expectedAwards.set(loser, (['firstRound', 'quarterfinalist', 'semifinalist', 'finalist'] as const)[roundIndex]);
+        if (match.player1Id === value.heroId || match.player2Id === value.heroId) {
+          expectedNotifications.push({ id: `heroMatch:${match.id}`, type: 'heroMatch', absoluteDay: drawDay + roundIndex + 1,
+            tournamentId: template.id, matchId: match.id as string });
+        }
         completedCount++; roundWinners.push(match.winnerId);
       }
       assert(completedCount === 0 || completedCount === round.length);
       if (completedCount === 0) sawUnplayedRound = true;
+      else completedRounds++;
       winners.push(roundWinners);
     }
+    assert(completedRounds === Math.min(4, offset));
     if (tournament.status === 'inProgress') {
       assert(sawUnplayedRound && tournament.awards.length === 0 && tournament.championId === null);
     } else {
@@ -137,7 +156,16 @@ export function validateCareer(value: unknown): Career {
         assert(placement !== undefined && award.placement === placement && award.points === PLACEMENT_POINTS[placement]
           && award.tournamentId === tournament.id && award.absoluteWeek === tournament.absoluteWeek);
       }
+      expectedNotifications.push({ id: `tournamentComplete:${template.id}`, type: 'tournamentComplete',
+        absoluteDay: drawDay + 4, tournamentId: template.id, matchId: null });
     }
+  }
+  assert(value.notifications.length === expectedNotifications.length);
+  for (let index = 0; index < expectedNotifications.length; index++) {
+    const actual = value.notifications[index]; record(actual);
+    const expected = expectedNotifications[index];
+    assert(actual.id === expected.id && actual.type === expected.type && actual.absoluteDay === expected.absoluteDay
+      && actual.tournamentId === expected.tournamentId && actual.matchId === expected.matchId && typeof actual.read === 'boolean');
   }
   return value as unknown as Career;
 }

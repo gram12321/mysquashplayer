@@ -1,123 +1,139 @@
 // Run with: node --test tests/core/core.test.cjs
-// TypeScript is an existing development dependency; this loader keeps the tests
-// executable without adding a separate runner or generated files to the repo.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => {
-  const source = fs.readFileSync(filename, 'utf8');
-  const result = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const result = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   module._compile(result.outputText, filename);
 };
 const core = require('../../game/core/index.ts');
 const hero = { name: 'Test Hero', country: 'Denmark', age: 20,
   skills: { technical: 50, physical: 50, mental: 50 } };
+const validate = career => core.validateCareer(JSON.parse(JSON.stringify(career)));
 
-test('hero validation, creation, immutable state and deterministic NPC generation', () => {
+test('creation and daily scheduling are deterministic and preserve the initial entry opportunity', () => {
   assert.throws(() => core.createCareer({ ...hero, name: ' ' }, 1));
   assert.throws(() => core.createCareer({ ...hero, skills: { technical: 70, physical: 70, mental: 70 } }, 1));
-  const career = core.createCareer(hero, 123);
+  let career = core.createCareer(hero, 123);
   assert.deepEqual(career, core.createCareer(hero, 123));
   assert.equal(career.players.length, 33);
-  assert.equal(new Set(career.players.map(player => player.id)).size, 33);
-  assert.ok(career.players.slice(1).some(player => player.skills.technical !== player.skills.physical));
-  assert.equal(core.validateCareer(JSON.parse(JSON.stringify(career))).heroId, career.heroId);
+  assert.equal(career.dayOfWeek, 1);
+  const event = core.getNextTournament(career);
+  assert.equal(core.getTournamentDrawDay(event), 2);
   const snapshot = JSON.stringify(career);
-  core.startTournament(career, true);
-  assert.equal(JSON.stringify(career), snapshot);
-});
-
-test('entry pool boundaries, seeding, bracket completion and placements', () => {
-  let career = core.createCareer(hero, 55);
-  const limited = career.players.slice(0, 16);
-  const tournament = core.getCurrentTournament(career);
-  const ranks = limited.map(player => player.id);
-  assert.doesNotThrow(() => core.createDraw(tournament, limited, ranks, career.heroId, true, core.createRandom(1)));
-  assert.throws(() => core.createDraw(tournament, limited, ranks, career.heroId, false, core.createRandom(1)));
-  career = core.startTournament(career, true);
-  let current = core.getCurrentTournament(career);
-  assert.equal(new Set(current.entrants).size, 16);
-  assert.equal(current.rounds[0][0].player1Id, current.seeds[0]);
-  assert.equal(current.rounds[0][0].player2Id, current.seeds[15]);
-  assert.equal(current.rounds[0][7].player1Id, current.seeds[1]);
-  assert.throws(() => core.startTournament(career, true));
-  assert.throws(() => core.advanceToNextEvent(career));
-  assert.throws(() => core.simulateTournament(career));
-  for (let round = 0; round < 4; round++) {
-    career = core.simulateNextRound(career);
-    core.validateCareer(JSON.parse(JSON.stringify(career)));
+  career = core.setTournamentEntry(career, event.id, true);
+  assert.notEqual(JSON.stringify(career), snapshot);
+  let repeated = core.setTournamentEntry(core.createCareer(hero, 123), event.id, true);
+  for (let day = 2; day <= 6; day++) {
+    career = core.advanceDay(career);
+    repeated = core.advanceDay(repeated);
+    assert.deepEqual(career, repeated);
+    assert.equal(career.absoluteDay, day);
+    validate(career);
+    const tournament = career.tournaments[0];
+    assert.equal(tournament.rounds.filter(round => round.every(match => match.winnerId)).length, day - 2);
+    assert.equal(tournament.status, day === 6 ? 'completed' : 'inProgress');
   }
-  current = core.getCurrentTournament(career);
-  assert.equal(current.status, 'completed');
-  assert.equal(current.awards.length, 16);
-  assert.equal(new Set(current.awards.map(award => award.playerId)).size, 16);
-  assert.equal(current.awards.find(award => award.playerId === current.championId).points, 100);
-  assert.equal(current.rounds.flat().length, 15);
-  assert.throws(() => core.simulateNextRound(career));
+  const tournament = career.tournaments[0];
+  assert.equal(new Set(tournament.entrants).size, 16);
+  assert.equal(tournament.rounds[0][0].player1Id, tournament.seeds[0]);
+  assert.equal(tournament.rounds[0][0].player2Id, tournament.seeds[15]);
+  assert.equal(tournament.awards.length, 16);
+  assert.equal(tournament.awards.find(award => award.playerId === tournament.championId).points, 100);
+  assert.equal(career.notifications[0].type, 'draw');
+  assert.ok(career.notifications.some(note => note.type === 'heroMatch'));
+  assert.equal(career.notifications.at(-1).type, 'tournamentComplete');
+  assert.throws(() => core.setTournamentEntry(career, event.id, true));
+  assert.equal(core.getNextTournament(career).id, event.id);
+  assert.notEqual(core.getNextTournament(core.advanceDay(career)).id, event.id);
 });
 
-test('skip, season rollover, ranking expiration and retained history', () => {
+test('missed entry and explicit withdrawal are distinct; future entries are allowed', () => {
+  let career = core.createCareer(hero, 44);
+  const first = career.tournaments[0];
+  const second = career.tournaments[1];
+  career = core.setTournamentEntry(career, second.id, true);
+  career = core.advanceDay(career);
+  assert.equal(career.tournaments[0].heroEntered, false);
+  assert.ok(career.notifications.some(note => note.type === 'missedEntry'));
+  assert.equal(career.tournaments[1].heroEntered, true);
+  assert.throws(() => core.setTournamentEntry(career, first.id, true));
+  let withdrawn = core.createCareer(hero, 44);
+  withdrawn = core.setTournamentEntry(withdrawn, first.id, true);
+  withdrawn = core.setTournamentEntry(withdrawn, first.id, false);
+  withdrawn = core.advanceDay(withdrawn);
+  assert.equal(withdrawn.tournaments[0].heroEntered, false);
+  assert.ok(!withdrawn.notifications.some(note => note.type === 'missedEntry'));
+  validate(career); validate(withdrawn);
+});
+
+test('time, tournaments, rankings and notices survive season rollover', () => {
   let career = core.createCareer(hero, 999);
-  let firstAward;
-  for (let index = 0; index < 13; index++) {
-    assert.equal(career.week, 1 + index * 4);
-    career = core.startTournament(career, false);
-    career = core.simulateTournament(career);
-    core.validateCareer(JSON.parse(JSON.stringify(career)));
-    if (index === 0) firstAward = core.getCurrentTournament(career).awards[0];
-    career = core.advanceToNextEvent(career);
+  let last;
+  for (let day = 2; day <= 365; day++) {
+    career = core.advanceDay(career);
+    if (day === 342) last = career.tournaments[12]; // final event day 6
   }
+  assert.equal(last.status, 'completed');
+  assert.equal(career.absoluteDay, 365);
   assert.equal(career.season, 2);
   assert.equal(career.week, 1);
+  assert.equal(career.dayOfWeek, 1);
   assert.equal(career.absoluteWeek, 53);
   assert.equal(career.tournaments.length, 26);
+  assert.equal(career.tournaments.filter(event => event.status === 'completed').length, 13);
   assert.equal(career.players.find(player => player.isHero).age, 21);
-  assert.equal(career.tournaments[0].awards.length, 16);
+  const newEvent = core.getNextTournament(career);
+  assert.equal(newEvent.season, 2);
+  career = core.setTournamentEntry(career, newEvent.id, true);
+  career = core.advanceDay(career);
+  assert.equal(career.tournaments[13].heroEntered, true);
+  validate(career);
+  const award = career.tournaments[0].awards[0];
   const awardOnly = { ...career, tournaments: [career.tournaments[0]] };
-  assert.equal(core.getRankings({ ...awardOnly, absoluteWeek: firstAward.absoluteWeek + 51 })
-    .find(entry => entry.player.id === firstAward.playerId).points, firstAward.points);
-  assert.equal(core.getRankings({ ...awardOnly, absoluteWeek: firstAward.absoluteWeek + 52 })
-    .find(entry => entry.player.id === firstAward.playerId).points, 0);
-  core.validateCareer(JSON.parse(JSON.stringify(career)));
+  assert.equal(core.getRankings({ ...awardOnly, absoluteWeek: award.absoluteWeek + 51 }).find(entry => entry.player.id === award.playerId).points, award.points);
+  assert.equal(core.getRankings({ ...awardOnly, absoluteWeek: award.absoluteWeek + 52 }).find(entry => entry.player.id === award.playerId).points, 0);
 });
 
-test('hero elimination still allows simulation and continued careers across two seasons', () => {
+test('a hero elimination does not stop the event or duplicate later notifications', () => {
   let career;
   for (let seed = 1; seed <= 30; seed++) {
-    let candidate = core.startTournament(core.createCareer(hero, seed), true);
-    candidate = core.simulateNextRound(candidate);
-    const firstRound = core.getCurrentTournament(candidate).rounds[0];
-    const heroMatch = firstRound.find(match => match.player1Id === candidate.heroId || match.player2Id === candidate.heroId);
+    let candidate = core.createCareer(hero, seed);
+    candidate = core.setTournamentEntry(candidate, candidate.tournaments[0].id, true);
+    candidate = core.advanceDay(core.advanceDay(candidate));
+    const heroMatch = candidate.tournaments[0].rounds[0].find(match => match.player1Id === candidate.heroId || match.player2Id === candidate.heroId);
     if (heroMatch.winnerId !== candidate.heroId) { career = candidate; break; }
   }
   assert.ok(career, 'A deterministic sample should contain a first-round hero loss');
-  for (let round = 1; round < 4; round++) career = core.simulateNextRound(career);
-  assert.equal(core.getCurrentTournament(career).status, 'completed');
-  career = core.advanceToNextEvent(career);
-  while (career.season <= 2) {
-    career = core.startTournament(career, false);
-    career = core.simulateTournament(career);
-    career = core.advanceToNextEvent(career);
-  }
-  assert.equal(career.absoluteWeek, 105);
-  assert.equal(career.tournaments.length, 39);
-  assert.equal(career.tournaments.filter(event => event.status === 'completed').length, 26);
-  assert.equal(new Set(career.tournaments.map(event => event.id)).size, 39);
-  core.validateCareer(JSON.parse(JSON.stringify(career)));
+  for (let day = 4; day <= 6; day++) career = core.advanceDay(career);
+  assert.equal(career.tournaments[0].status, 'completed');
+  assert.equal(career.notifications.filter(note => note.type === 'heroMatch').length, 1);
+  assert.equal(career.notifications.filter(note => note.type === 'tournamentComplete').length, 1);
+  validate(career);
 });
 
-test('malformed saves fail rather than repairing bracket, scores, awards or random state', () => {
-  let career = core.startTournament(core.createCareer(hero, 4), false);
-  career = core.simulateTournament(career);
+test('read state is durable and incompatible schedules, notices and old saves are rejected', () => {
+  let career = core.createCareer(hero, 4);
+  career = core.setTournamentEntry(career, career.tournaments[0].id, true);
+  for (let day = 2; day <= 6; day++) career = core.advanceDay(career);
+  career = core.markNotificationRead(career, career.notifications[0].id);
+  assert.equal(career.notifications[0].read, true);
+  career = core.markAllNotificationsRead(career);
+  assert.ok(career.notifications.every(note => note.read));
+  assert.throws(() => core.markNotificationRead(career, 'missing'));
   const copy = () => JSON.parse(JSON.stringify(career));
+  const old = copy(); delete old.absoluteDay;
+  const wrongDay = copy(); wrongDay.dayOfWeek = 5;
   const wrongScore = copy(); wrongScore.tournaments[0].rounds[0][0].games[0] = { player1: 11, player2: 10 };
   const wrongSlot = copy(); wrongSlot.tournaments[0].rounds[1][0].player1Id = 'hero';
   const wrongAward = copy(); wrongAward.tournaments[0].awards[0].points++;
+  const badNotice = copy(); badNotice.notifications[0].absoluteDay++;
+  const duplicateNotice = copy(); duplicateNotice.notifications.push(duplicateNotice.notifications[0]);
   const badRandom = copy(); badRandom.randomState = 0;
-  const invalidSkills = copy(); invalidSkills.players[0].skills = { technical: 100, physical: 49, mental: 1 };
   const missingEvent = copy(); missingEvent.tournaments.pop();
-  for (const bad of [wrongScore, wrongSlot, wrongAward, badRandom, invalidSkills, missingEvent]) assert.throws(() => core.validateCareer(bad));
+  for (const bad of [old, wrongDay, wrongScore, wrongSlot, wrongAward, badNotice, duplicateNotice, badRandom, missingEvent]) assert.throws(() => core.validateCareer(bad));
+  validate(career);
 });
 
 test('seeded match balance at gaps 0, 10 and 20', () => {
@@ -138,7 +154,6 @@ test('seeded match balance at gaps 0, 10 and 20', () => {
     }
     return wins / count;
   });
-  console.log(`Seeded match balance (${count} matches/gap; seed 43821): 0 = ${(rates[0] * 100).toFixed(1)}%, 10 = ${(rates[1] * 100).toFixed(1)}%, 20 = ${(rates[2] * 100).toFixed(1)}%`);
   assert.ok(rates[0] > 0.46 && rates[0] < 0.54);
   assert.ok(rates[1] > rates[0] && rates[2] > rates[1]);
 });

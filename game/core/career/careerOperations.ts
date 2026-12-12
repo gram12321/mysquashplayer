@@ -2,56 +2,84 @@ import type { HeroInput } from '../players/PlayerTypes';
 import { createPlayers } from '../players/playerOperations';
 import { createRandom } from '../random';
 import { getRankings } from '../rankings/rankingOperations';
+import { DRAW_DAY_OF_WEEK } from '../tournaments/TournamentConstants';
 import { createDraw, createSeason, playRound } from '../tournaments/tournamentOperations';
 import type { Tournament } from '../tournaments/TournamentTypes';
-import { WEEKS_PER_SEASON } from './CareerConstants';
-import type { Career } from './CareerTypes';
+import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
+import type { Career, CareerNotification } from './CareerTypes';
 
 export function createCareer(input: HeroInput, seed: number): Career {
   const { players, randomState } = createPlayers(input, seed);
-  return { players, randomState, heroId: 'hero', absoluteWeek: 1, season: 1, week: 1, tournaments: createSeason(1) };
+  return { players, randomState, heroId: 'hero', absoluteDay: 1, absoluteWeek: 1, season: 1, week: 1,
+    dayOfWeek: 1, tournaments: createSeason(1), notifications: [] };
 }
 
-export function getCurrentTournament(career: Career): Tournament {
-  const current = career.tournaments.find(tournament => tournament.absoluteWeek === career.absoluteWeek);
-  if (!current) throw new Error('No tournament is scheduled for the current week.');
-  return current;
+/** The draw day is followed by four consecutive match days. */
+export function getTournamentDrawDay(tournament: Tournament): number {
+  return (tournament.absoluteWeek - 1) * DAYS_PER_WEEK + DRAW_DAY_OF_WEEK;
 }
 
-function replaceTournament(career: Career, tournament: Tournament, randomState: number): Career {
-  return { ...career, randomState, tournaments: career.tournaments.map(item => item.id === tournament.id ? tournament : item) };
+/** Show the just-completed event on its final day before moving on to the next one. */
+export function getNextTournament(career: Career): Tournament | null {
+  return career.tournaments.find(tournament => getTournamentDrawDay(tournament) + 4 >= career.absoluteDay) ?? null;
 }
 
-export function startTournament(career: Career, enterHero: boolean): Career {
+export function setTournamentEntry(career: Career, tournamentId: string, enterHero: boolean): Career {
   if (typeof enterHero !== 'boolean') throw new Error('Choose whether to enter the tournament.');
-  const random = createRandom(career.randomState);
-  const tournament = createDraw(getCurrentTournament(career), career.players, getRankings(career).map(entry => entry.player.id),
-    career.heroId, enterHero, random);
-  return replaceTournament(career, tournament, random.getState());
-}
-
-export function simulateNextRound(career: Career): Career {
-  const random = createRandom(career.randomState);
-  const tournament = playRound(getCurrentTournament(career), career.players, random);
-  return replaceTournament(career, tournament, random.getState());
-}
-
-export function simulateTournament(career: Career): Career {
-  let next = career;
-  const tournament = getCurrentTournament(next);
-  if (tournament.status !== 'inProgress' || tournament.heroEntered !== false) {
-    throw new Error('Full tournament simulation is available only when the hero has skipped the event.');
+  const tournament = career.tournaments.find(item => item.id === tournamentId);
+  if (!tournament || tournament.status !== 'upcoming' || career.absoluteDay >= getTournamentDrawDay(tournament)) {
+    throw new Error('Tournament entry is closed.');
   }
-  while (getCurrentTournament(next).status === 'inProgress') next = simulateNextRound(next);
+  return { ...career, tournaments: career.tournaments.map(item => item.id === tournamentId
+    ? { ...item, heroEntered: enterHero } : item) };
+}
+
+function notification(type: CareerNotification['type'], day: number, tournamentId: string, matchId: string | null = null): CareerNotification {
+  return { id: `${type}:${matchId ?? tournamentId}`, type, absoluteDay: day, tournamentId, matchId, read: false };
+}
+
+/** Advance exactly one in-game day, resolving scheduled events in chronological order. */
+export function advanceDay(career: Career): Career {
+  const absoluteDay = career.absoluteDay + 1;
+  const absoluteWeek = Math.floor((absoluteDay - 1) / DAYS_PER_WEEK) + 1;
+  const season = Math.floor((absoluteWeek - 1) / WEEKS_PER_SEASON) + 1;
+  const week = ((absoluteWeek - 1) % WEEKS_PER_SEASON) + 1;
+  const dayOfWeek = ((absoluteDay - 1) % DAYS_PER_WEEK) + 1;
+  const newSeason = season !== career.season;
+  let next: Career = { ...career, absoluteDay, absoluteWeek, season, week, dayOfWeek,
+    players: newSeason ? career.players.map(player => ({ ...player, age: player.age + 1 })) : career.players,
+    tournaments: newSeason ? [...career.tournaments, ...createSeason(season)] : career.tournaments };
+  const scheduled = next.tournaments.find(tournament => {
+    const offset = absoluteDay - getTournamentDrawDay(tournament);
+    return offset >= 0 && offset <= 4;
+  });
+  if (!scheduled) return next;
+
+  const random = createRandom(next.randomState);
+  let tournament: Tournament;
+  const messages: CareerNotification[] = [];
+  const offset = absoluteDay - getTournamentDrawDay(scheduled);
+  if (offset === 0) {
+    const entered = scheduled.heroEntered === true;
+    tournament = createDraw(scheduled, next.players, getRankings(next).map(entry => entry.player.id), next.heroId, entered, random);
+    messages.push(notification('draw', absoluteDay, tournament.id));
+    if (scheduled.heroEntered === null) messages.push(notification('missedEntry', absoluteDay, tournament.id));
+  } else {
+    tournament = playRound(scheduled, next.players, random);
+    const heroMatch = tournament.rounds[offset - 1].find(match => match.player1Id === next.heroId || match.player2Id === next.heroId);
+    if (heroMatch) messages.push(notification('heroMatch', absoluteDay, tournament.id, heroMatch.id));
+    if (tournament.status === 'completed') messages.push(notification('tournamentComplete', absoluteDay, tournament.id));
+  }
+  next = { ...next, randomState: random.getState(), notifications: [...next.notifications, ...messages],
+    tournaments: next.tournaments.map(item => item.id === tournament.id ? tournament : item) };
   return next;
 }
 
-export function advanceToNextEvent(career: Career): Career {
-  if (getCurrentTournament(career).status !== 'completed') throw new Error('Complete the current tournament first.');
-  const next = career.tournaments.find(tournament => tournament.absoluteWeek > career.absoluteWeek);
-  if (next) return { ...career, absoluteWeek: next.absoluteWeek, season: next.season, week: next.week };
-  const season = career.season + 1;
-  const tournaments = [...career.tournaments, ...createSeason(season)];
-  return { ...career, players: career.players.map(player => ({ ...player, age: player.age + 1 })), tournaments,
-    season, week: 1, absoluteWeek: (season - 1) * WEEKS_PER_SEASON + 1 };
+export function markNotificationRead(career: Career, id: string): Career {
+  if (!career.notifications.some(item => item.id === id)) throw new Error('Notification not found.');
+  return { ...career, notifications: career.notifications.map(item => item.id === id ? { ...item, read: true } : item) };
+}
+
+export function markAllNotificationsRead(career: Career): Career {
+  return { ...career, notifications: career.notifications.map(item => ({ ...item, read: true })) };
 }
