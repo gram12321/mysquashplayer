@@ -114,7 +114,6 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
       <TournamentActions tournament={current} commands={commands} />
       <Button onPress={() => onTournament(current.id)}>View tournament</Button>
     </View> : <View style={styles.card}><Text style={styles.eyebrow}>Season complete</Text><Text style={styles.muted}>Advance time to reach the next season.</Text></View>}
-    <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} buttonColor={colors.accent} textColor={colors.background} disabled={commands.busy} onPress={commands.advanceDay}>Advance one day</Button>
   </View>;
 }
 
