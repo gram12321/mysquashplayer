@@ -27,8 +27,14 @@ Put newest entries immediately below these instructions, in reverse chronologica
 ```
 
 
+## Version unversioned - Correct version log statistics
+**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00023 Correct version log statistics | **Stats:** +5 / -1
+
+### Summary
+- Correct the preceding entry to match the committed diff.
+
 ## Version unversioned - Condition and match reports
-**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00022 Player condition and match reports | **Stats:** +562 / -86 (binary assets excluded)
+**Date:** 2026-12-12 | **Commit(s):** Planned commit: 0.00022 Player condition and match reports | **Stats:** +563 / -86 (binary assets excluded)
 
 ### Summary
 - Added player energy, match form and morale that recover or change through age/day progression, matches and tournament expectations.
