@@ -96,6 +96,10 @@ export function validateCareer(value: unknown): Career {
       return result;
     };
     const applications = readIds(tournament.applications);
+    assert(tournament.applicationDays && typeof tournament.applicationDays === 'object' && !Array.isArray(tournament.applicationDays));
+    const applicationDays = tournament.applicationDays as Record<string, number>;
+    for (const id of applications) assert(Number.isInteger(applicationDays[id]) && applicationDays[id] >= template.registrationOpenDay && applicationDays[id] <= template.registrationCloseDay);
+    assert(Object.keys(applicationDays).every(id => applications.includes(id)));
     const entrants = readIds(tournament.entrants);
     const direct = readIds(tournament.directEntrants);
     const qualifying = readIds(tournament.qualifyingEntrants);
@@ -111,6 +115,8 @@ export function validateCareer(value: unknown): Career {
     assert(tournament.roundDays.length === template.roundDays.length && tournament.roundDays.every((day, i) => day === template.roundDays[i]));
     array(tournament.qualificationPaths);
     const qualificationPaths = tournament.qualificationPaths;
+    array(tournament.qualificationDraw);
+    const qualificationDraw = tournament.qualificationDraw;
     const surviving = new Set<string>();
     for (const path of tournament.qualificationPaths) for (const id of readIds(path)) {
       assert(qualifying.includes(id) && !surviving.has(id)); surviving.add(id);
@@ -171,31 +177,57 @@ export function validateCareer(value: unknown): Career {
       const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
       assert(sameIds(direct, plan.directEntrants));
       assert(sameIds(qualifying, plan.paths.flatMap(path => path.entrants)));
-      let paths = plan.paths.map(path => path.entrants);
+      assert(qualificationDraw.length === plan.paths.length);
+      const drawn = new Set<string>();
+      const initialSlots = qualificationDraw.map(rawPath => {
+        array(rawPath);
+        assert(rawPath.length >= 2 && (rawPath.length & (rawPath.length - 1)) === 0);
+        const path = rawPath.map(id => {
+          if (id === null) return null;
+          playerId(id, ids); assert(qualifying.includes(id) && !drawn.has(id)); drawn.add(id); return id;
+        });
+        const ranked = path.filter((id): id is string => id !== null).sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b));
+        assert(ranked.length >= 2 && 2 ** Math.ceil(Math.log2(ranked.length)) === path.length);
+        const order = knockoutSeedOrder(path.length);
+        const band = (seed: number) => seed <= 2 ? seed : 2 ** Math.floor(Math.log2(seed - 1)) + 1;
+        assert(path.every((id, index) => {
+          const expected = order[index];
+          if (expected > ranked.length) return id === null;
+          if (id === null) return false;
+          const actual = ranked.indexOf(id) + 1;
+          return actual > 0 && band(actual) === band(expected);
+        }));
+        return path;
+      });
+      assert(drawn.size === qualifying.length);
+      let paths = initialSlots.map(path => path.filter((id): id is string => id !== null));
       for (const [roundIndex, rawRound] of (tournament.qualifyingRounds as unknown[][]).entries()) {
         const round = rawRound as Record<string, unknown>[];
         let matchIndex = 0;
         paths = paths.map((path, pathIndex) => {
           if (path.length <= 1) return path;
-          const bracketSize = 2 ** Math.ceil(Math.log2(path.length));
-          const matchCount = path.length - bracketSize / 2;
-          const byeCount = path.length - 2 * matchCount;
-          const winners = path.slice(0, byeCount);
-          for (let i = 0; i < matchCount; i++) {
+          const slots = roundIndex === 0 ? initialSlots[pathIndex] : path;
+          const winners: string[] = [];
+          let pathMatchIndex = 0;
+          for (let i = 0; i < slots.length; i += 2) {
+            const player1 = slots[i]; const player2 = slots[i + 1];
+            if (!player1 || !player2) { assert(player1 || player2); winners.push((player1 ?? player2) as string); continue; }
             const match = round[matchIndex++];
-            assert(match && match.id === `${template.id}-q${roundIndex + 1}-p${pathIndex + 1}-m${i + 1}`
-              && match.player1Id === path[byeCount + i] && match.player2Id === path[path.length - 1 - i]);
+            assert(match && match.id === `${template.id}-q${roundIndex + 1}-p${pathIndex + 1}-m${++pathMatchIndex}`
+              && match.player1Id === player1 && match.player2Id === player2);
             playerId(match.winnerId, ids); winners.push(match.winnerId);
           }
-          return winners.sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b));
+          return winners;
         });
         assert(matchIndex > 0 && matchIndex === round.length);
       }
       assert(paths.length === qualificationPaths.length);
       paths.forEach((path, i) => assert(sameIds(path, qualificationPaths[i] as string[])));
       if ((tournament.rounds as unknown[]).length > 0) {
-        assert(paths.every(path => path.length === 1));
-        const main = new Set([...direct, ...paths.map(path => path[0])]);
+        const preview = value.absoluteDay < template.startDay;
+        if (!preview) assert(paths.every(path => path.length === 1));
+        const qualifiers = preview ? tournament.qualificationDraw.map((path: unknown) => ranking.find(id => (path as unknown[]).includes(id))) : paths.map(path => path[0]);
+        const main = new Set([...direct, ...qualifiers.filter((id): id is string => !!id)]);
         assert(sameIds(seeds, ranking.filter(id => main.has(id))));
       }
     }
@@ -204,12 +236,22 @@ export function validateCareer(value: unknown): Career {
       const bracketSize = 2 ** Math.ceil(Math.log2(seeds.length));
       assert(seeds.length >= 2 && rounds.length === Math.log2(bracketSize));
       const order = knockoutSeedOrder(bracketSize);
+      const firstRoundIds = rounds[0].flatMap(match => [match.player1Id, match.player2Id]).filter(id => id !== null);
+      assert(firstRoundIds.length === seeds.length && new Set(firstRoundIds).size === seeds.length);
       rounds.forEach((round, roundIndex) => {
         assert(round.length === bracketSize / 2 ** (roundIndex + 1));
         round.forEach((match, matchIndex) => {
-          const expected1 = roundIndex === 0 ? seeds[order[matchIndex * 2] - 1] ?? null : rounds[roundIndex - 1][matchIndex * 2].winnerId;
-          const expected2 = roundIndex === 0 ? seeds[order[matchIndex * 2 + 1] - 1] ?? null : rounds[roundIndex - 1][matchIndex * 2 + 1].winnerId;
-          assert(match.player1Id === expected1 && match.player2Id === expected2);
+          if (roundIndex === 0) {
+            [match.player1Id, match.player2Id].forEach((id, side) => {
+              const expected = order[matchIndex * 2 + side];
+              if (expected > seeds.length) { assert(id === null); return; }
+              const actual = seeds.indexOf(id as string) + 1;
+              const band = (seed: number) => seed <= 2 ? seed : 2 ** Math.floor(Math.log2(seed - 1)) + 1;
+              assert(actual > 0 && band(actual) === band(expected));
+            });
+          } else {
+            assert(match.player1Id === rounds[roundIndex - 1][matchIndex * 2].winnerId && match.player2Id === rounds[roundIndex - 1][matchIndex * 2 + 1].winnerId);
+          }
         });
       });
     }
@@ -227,15 +269,15 @@ export function validateCareer(value: unknown): Career {
     if (tournament.status === 'upcoming') {
       assert(value.absoluteDay < template.registrationCloseDay && entrants.length === 0 && ranking.length === 0
         && tournament.championId === null && tournament.awards.length === 0
-        && (tournament.rounds as unknown[]).length === 0 && (tournament.qualifyingRounds as unknown[]).length === 0);
+        && qualificationDraw.length === 0 && (tournament.rounds as unknown[]).length === 0 && (tournament.qualifyingRounds as unknown[]).length === 0);
     }
     if (tournament.status === 'inProgress') {
       assert(value.absoluteDay >= template.registrationCloseDay);
-      if (value.absoluteDay < template.startDay) assert((tournament.rounds as unknown[]).length === 0 && seeds.length === 0);
+      if (value.absoluteDay < template.startDay) assert((tournament.rounds as unknown[]).length > 0 && seeds.length > 0);
       else assert((tournament.rounds as unknown[]).length > 0 && completionDay !== undefined && value.absoluteDay < completionDay);
     }
     if (tournament.status === 'cancelled') assert(value.absoluteDay >= template.registrationCloseDay && ranking.length === ids.size && entrants.length === 0
-      && (tournament.rounds as unknown[]).length === 0 && (tournament.qualifyingRounds as unknown[]).length === 0);
+      && qualificationDraw.length === 0 && (tournament.rounds as unknown[]).length === 0 && (tournament.qualifyingRounds as unknown[]).length === 0);
     if (tournament.status === 'completed') {
       playerId(tournament.championId, ids);
       const rounds = tournament.rounds as Record<string, unknown>[][];

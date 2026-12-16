@@ -204,14 +204,17 @@ function MatchDialog({ career, tournament, match, onDismiss, onPlayer }: { caree
       <Text style={styles.muted}>{tournament.name} · {matchRoundName(tournament, match)}</Text>
       <View style={local.reportSection}>
         <Text style={styles.eyebrow}>{match.winnerId ? 'Final result' : 'Upcoming match'}</Text>
-        {([match.player1Id, match.player2Id] as const).map((id, index) => <Pressable key={index} disabled={!id} accessibilityRole="button" accessibilityLabel={id ? `View ${playerName(career, id)}` : 'Player to be decided'} onPress={() => { if (id) { onDismiss(); onPlayer(id); } }} style={local.dialogPlayer}>
-          <View style={styles.grow}><Text style={[styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}{id && career.players.find((player) => player.id === id)?.country === tournament.country ? ' · Home' : ''}</Text><Text style={styles.muted}>{id !== null && match.winnerId === id ? 'Winner' : id ? 'View player ›' : 'Awaiting player'}{match.endEnergy ? ` · End energy ${Math.round((index === 0 ? match.endEnergy.player1 : match.endEnergy.player2) * 100)}%` : ''}</Text></View>
-          {match.winnerId && <Text style={styles.statValue}>{index === 0 ? wins.player1 : wins.player2}</Text>}
+        {([match.player1Id, match.player2Id] as const).map((id, index) => <Pressable key={index} disabled={!id} accessibilityRole="button" accessibilityLabel={id ? `View ${playerName(career, id)}` : 'Player to be decided'} onPress={() => { if (id) { onDismiss(); onPlayer(id); } }} style={[local.dialogPlayer, id !== null && match.winnerId === id && local.matchWinner]}>
+          <View style={styles.grow}><Text style={[styles.value, id !== null && match.winnerId === id && styles.winner]}>{playerName(career, id)}{id && career.players.find((player) => player.id === id)?.country === tournament.country ? ' · Home' : ''}</Text><Text style={styles.muted}>{id !== null && match.winnerId === id ? 'Match winner' : id ? 'View player ›' : 'Awaiting player'}{match.endEnergy ? ` · End energy ${Math.round((index === 0 ? match.endEnergy.player1 : match.endEnergy.player2) * 100)}%` : ''}</Text></View>
+          {match.winnerId && <Text style={[styles.statValue, id === match.winnerId && styles.winner]}>{index === 0 ? wins.player1 : wins.player2}</Text>}
         </Pressable>)}
       </View>
       {match.games.length > 0 ? <View style={local.reportSection}>
         <Text style={styles.eyebrow}>Game scores</Text>
-        <View style={local.gameScores}>{match.games.map((game, index) => <View key={index} style={local.gameScore}><Text style={styles.muted}>Game {index + 1}</Text><Text style={styles.value}>{game.player1}–{game.player2}</Text></View>)}</View>
+        <View style={local.gameScores}>{match.games.map((game, index) => {
+          const winner = game.player1 > game.player2 ? 1 : 2;
+          return <View key={index} style={[local.gameScore, winner === 1 ? local.player1Tint : local.player2Tint]}><Text style={styles.muted}>Game {index + 1}</Text><Text style={styles.value}>{game.player1}–{game.player2}</Text><Text style={[local.pointWinner, winner === 1 ? local.player1Text : local.player2Text]}>{playerName(career, winner === 1 ? match.player1Id : match.player2Id)} wins game</Text></View>;
+        })}</View>
         <Text style={styles.eyebrow}>Point by point</Text>
         {match.games.map((game, index) => {
           const isExpanded = expanded?.matchId === match.id && expanded.games.includes(index);
@@ -227,11 +230,12 @@ function MatchDialog({ career, tournament, match, onDismiss, onPlayer }: { caree
               return { matchId: match.id, games: games.includes(index) ? games.filter((item) => item !== index) : [...games, index] };
             })} style={local.pointToggle}>
               <Text style={styles.value}>Game {index + 1} · {game.player1}–{game.player2}</Text>
+              <Text style={[local.pointWinner, game.player1 > game.player2 ? local.player1Text : local.player2Text]}>{playerName(career, game.player1 > game.player2 ? match.player1Id : match.player2Id)} wins game</Text>
             </Pressable>
             {isExpanded && <View style={local.pointGrid} accessibilityLabel={`Game ${index + 1} point scores`}>
-              {points.map((point) => <View key={point.pointIndex} style={local.pointCell} accessible accessibilityLabel={`Point ${point.pointIndex + 1}, ${playerName(career, point.winner === 1 ? match.player1Id : match.player2Id)} scored, ${point.player1} to ${point.player2}`}>
-                <Text style={styles.muted}>{point.pointIndex + 1}</Text>
-                <Text style={styles.value}>{point.player1}–{point.player2}</Text>
+              {points.map((point) => <View key={point.pointIndex} style={[local.pointCell, point.winner === 1 ? local.player1Tint : local.player2Tint]} accessible accessibilityLabel={`Point ${point.pointIndex + 1}, ${playerName(career, point.winner === 1 ? match.player1Id : match.player2Id)} won the ball, score ${point.player1} to ${point.player2}`}>
+                <Text style={local.pointNumber}>{point.pointIndex + 1}</Text>
+                <Text style={local.pointScore}>{point.player1}–{point.player2}</Text>
               </View>)}
             </View>}
           </View>;
@@ -249,6 +253,8 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
   const initialMatch = allMatches(tournament).find((match) => match.id === initialMatchId) ?? null;
   const [roundIndex, setRoundIndex] = useState(0);
   const [section, setSection] = useState<'draw' | 'players' | 'results'>('draw');
+  const [playerSort, setPlayerSort] = useState<'signup' | 'country' | 'name' | 'wr'>('wr');
+  const [playerSortDescending, setPlayerSortDescending] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(initialMatch);
   const rounds = [...tournament.qualifyingRounds, ...tournament.rounds];
   const round = rounds[roundIndex] ?? [];
@@ -258,6 +264,33 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
     if (completedIndex >= 0) setRoundIndex(completedIndex);
   }, [initialMatch, tournament.rounds, tournament.qualifyingRounds]);
   const awards = [...tournament.awards].sort((a, b) => b.points - a.points);
+  const rankings = getRankings(career);
+  const sortedApplications = [...tournament.applications].sort((a, b) => {
+    const pa = career.players.find(p => p.id === a)!; const pb = career.players.find(p => p.id === b)!;
+    const ra = rankings.find(r => r.player.id === a)?.rank ?? Number.MAX_SAFE_INTEGER;
+    const rb = rankings.find(r => r.player.id === b)?.rank ?? Number.MAX_SAFE_INTEGER;
+    const order = playerSort === 'signup' ? tournament.applicationDays[a] - tournament.applicationDays[b] || a.localeCompare(b)
+      : playerSort === 'country' ? pa.country.localeCompare(pb.country) || pa.name.localeCompare(pb.name)
+        : playerSort === 'name' ? pa.name.localeCompare(pb.name) : ra - rb || pa.name.localeCompare(pb.name);
+    return playerSortDescending ? -order : order;
+  });
+  const sortPlayersBy = (key: 'signup' | 'country' | 'name' | 'wr') => {
+    if (playerSort === key) setPlayerSortDescending(value => !value);
+    else { setPlayerSort(key); setPlayerSortDescending(false); }
+  };
+  const renderTournamentPlayer = (id: string | null, showRankBadge = true) => {
+    if (!id) return <Text style={[styles.body, styles.grow]}>Bye</Text>;
+    const player = career.players.find((item) => item.id === id);
+    const ranking = rankings.find((entry) => entry.player.id === id);
+    const seed = tournament.seeds.indexOf(id) + 1;
+    return <View style={[local.tournamentPlayer, styles.grow]}>
+      {player && <CountryFlag country={player.country} />}
+      <Text style={[styles.body, local.tournamentPlayerName]} numberOfLines={1}>{playerName(career, id)}{id === career.heroId ? ' · You' : ''}</Text>
+      {seed > 0 && <Text style={local.seedBadge}>[{seed}]</Text>}
+      {tournament.qualifyingEntrants.includes(id) && <Text style={local.seedBadge}>[Q]</Text>}
+      {showRankBadge && ranking && <Text style={local.worldRankBadge}>WR #{ranking.rank}</Text>}
+    </View>;
+  };
   const hero = career.players.find((player) => player.id === career.heroId);
   const admission = tournament.directEntrants.includes(career.heroId) ? 'Accepted into main draw'
     : tournament.qualifyingEntrants.includes(career.heroId) ? 'Accepted into qualifying'
@@ -293,15 +326,15 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
         return <Pressable key={match.id} onPress={() => setSelectedMatch(match)} accessibilityRole="button" accessibilityLabel={`Match ${index + 1}: ${playerName(career, match.player1Id)} versus ${playerName(career, match.player2Id)}${match.winnerId ? ', completed' : ', pending'}`} style={[local.match, isHeroMatch && local.heroMatch]}>
           <View style={styles.between}><Text style={styles.eyebrow}>{isHeroMatch ? 'Your match' : `Match ${index + 1}`}</Text><Text style={styles.muted}>{match.winnerId ? (match.games.length ? 'Complete' : 'Bye') : 'Pending'}</Text></View>
           {([match.player1Id, match.player2Id] as const).map((id, playerIndex) => <View key={playerIndex} style={local.matchPlayer}>
-            <Text style={[styles.grow, styles.body, match.winnerId === id && id !== null && styles.winner]}>{id === null && match.winnerId && match.games.length === 0 ? 'Bye' : playerName(career, id)}{match.winnerId === id && id !== null ? (match.games.length ? ' · Winner' : ' · Advances') : ''}</Text>
+            <View style={styles.grow}>{renderTournamentPlayer(id)}{match.winnerId === id && id !== null && <Text style={styles.winner}>{match.games.length ? 'Winner' : 'Advances'}</Text>}</View>
             {match.winnerId && match.games.length > 0 && <Text style={styles.value}>{playerIndex === 0 ? wins.player1 : wins.player2}</Text>}
           </View>)}
           {match.games.length > 0 && <Text style={styles.muted}>Games: {match.games.map((game) => `${game.player1}–${game.player2}`).join('  ·  ')}</Text>}
         </Pressable>;
       })}
     </>)}
-    {section === 'players' && (tournament.applications.length === 0 ? <Text style={local.empty}>No applications yet.</Text> : tournament.applications.map((id, index) => <Pressable key={id} onPress={() => onPlayer(id)} accessibilityRole="button" accessibilityLabel={playerName(career, id)} style={local.listRow}><Text style={styles.rank}>{index + 1}</Text><Text style={[styles.value, styles.grow]}>{playerName(career, id)}{id === career.heroId ? ' · You' : ''}</Text><Text style={styles.muted}>{tournament.directEntrants.includes(id) ? 'Main draw' : tournament.qualifyingEntrants.includes(id) ? 'Qualifying' : tournament.waitlist.includes(id) ? 'Waitlist' : 'Applied'}</Text></Pressable>))}
-    {section === 'results' && (awards.length === 0 ? <Text style={local.empty}>Final placements and points appear when the tournament is complete.</Text> : awards.map((award) => <Pressable key={award.playerId} onPress={() => onPlayer(award.playerId)} accessibilityRole="button" accessibilityLabel={`${playerName(career, award.playerId)}, ${placementLabels[award.placement] ?? award.placement}, ${award.points} points`} style={local.listRow}><View style={styles.grow}><Text style={styles.value}>{playerName(career, award.playerId)}{award.playerId === career.heroId ? ' · You' : ''}</Text><Text style={styles.muted}>{placementLabels[award.placement] ?? award.placement} · {formatEuro(tournament.prizeAwards[award.playerId] ?? 0)}</Text></View><Text style={styles.value}>+{award.points} pts</Text></Pressable>))}
+    {section === 'players' && <><View style={local.playerTableHeader}>{([['signup', 'Signup', local.tableCol], ['country', 'Country', local.tableCountry], ['name', 'Name', local.tableName], ['wr', 'WR', local.tableRank]] as const).map(([key, label, style]) => <Pressable key={key} onPress={() => sortPlayersBy(key)} accessibilityRole="button" accessibilityLabel={`Sort by ${label}${playerSort === key ? playerSortDescending ? ', descending' : ', ascending' : ''}`} style={style}><Text style={[local.tableHeaderText, playerSort === key && local.tableHeaderSelected]}>{label}{playerSort === key ? playerSortDescending ? ' ↓' : ' ↑' : ''}</Text></Pressable>)}</View>{sortedApplications.map((id) => { const player = career.players.find(p => p.id === id)!; const rank = rankings.find(r => r.player.id === id)?.rank; return <Pressable key={id} onPress={() => onPlayer(id)} accessibilityRole="button" accessibilityLabel={playerName(career, id)} style={local.playerTableRow}><Text numberOfLines={1} style={local.tableCol}>{gameDay(tournament.applicationDays[id])}</Text><Text numberOfLines={1} style={local.tableCountry}>{player.country}</Text><View style={local.tableName}>{renderTournamentPlayer(id, false)}</View><View style={local.tableRank}><Text numberOfLines={1} style={local.worldRankBadge}>{rank ? `WR #${rank}` : 'WR –'}</Text></View></Pressable>; })}</>}
+    {section === 'results' && (awards.length === 0 ? <Text style={local.empty}>Final placements and points appear when the tournament is complete.</Text> : awards.map((award) => <Pressable key={award.playerId} onPress={() => onPlayer(award.playerId)} accessibilityRole="button" accessibilityLabel={`${playerName(career, award.playerId)}, ${placementLabels[award.placement] ?? award.placement}, ${award.points} points`} style={local.listRow}><View style={styles.grow}>{renderTournamentPlayer(award.playerId)}<Text style={styles.muted}>{placementLabels[award.placement] ?? award.placement} · {formatEuro(tournament.prizeAwards[award.playerId] ?? 0)}</Text></View><Text style={styles.value}>+{award.points} pts</Text></Pressable>))}
     <MatchDialog career={career} tournament={tournament} match={selectedMatch} onDismiss={() => setSelectedMatch(null)} onPlayer={onPlayer} />
   </View>;
 }
@@ -380,6 +413,15 @@ export function PlayerView({ career, player, onMatch }: { career: Career; player
 }
 
 const local = StyleSheet.create({
+  tournamentPlayer: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  playerTableHeader: { flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border },
+  tableHeaderText: { color: colors.muted, fontSize: 12, fontWeight: '700' }, tableHeaderSelected: { color: colors.accent },
+  playerTableRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  tableCol: { width: '20%', color: colors.muted, fontSize: 12 }, tableCountry: { width: '20%', color: colors.ink, fontSize: 12 },
+  tableName: { flex: 1, minWidth: 0 }, tableRank: { width: 78, flexShrink: 0, alignItems: 'flex-end' },
+  tournamentPlayerName: { flexShrink: 1 },
+  seedBadge: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  worldRankBadge: { flexShrink: 0, alignSelf: 'flex-end', color: colors.ink, backgroundColor: colors.raised, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, fontWeight: '700' },
   conditionRow: { gap: 2, paddingTop: 4 },
   playerCard: { backgroundColor: colors.surface, padding: 20, gap: 12, borderRadius: 12 },
   playerName: { color: colors.ink, fontSize: 22, fontWeight: '800' },
@@ -412,12 +454,19 @@ const local = StyleSheet.create({
   reportDialog: { width: '90%', maxWidth: 520, alignSelf: 'center' },
   reportSection: { marginTop: 18, gap: 8, color: colors.muted },
   dialogPlayer: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+  matchWinner: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   gameScores: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   gameScore: { minWidth: 76, flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10, gap: 2 },
+  player1Tint: { backgroundColor: '#253b50', borderColor: '#537fa8' },
+  player2Tint: { backgroundColor: '#49313a', borderColor: '#996777' },
+  player1Text: { color: '#91c5ff' },
+  player2Text: { color: '#ffb2c4' },
   pointGame: { gap: 6, marginTop: 6 },
   pointToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
-  pointGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  pointCell: { minWidth: 56, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  pointGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  pointCell: { width: 40, alignItems: 'center', paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: 4 },
+  pointNumber: { color: colors.muted, fontSize: 10 },
+  pointScore: { color: colors.ink, fontSize: 12, fontWeight: '700' },
   pointWinner: { color: colors.accent, fontSize: 11, fontWeight: '700' },
   updateRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 8 },
   empty: { color: colors.muted, paddingVertical: 16, lineHeight: 21 },

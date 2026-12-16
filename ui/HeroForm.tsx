@@ -28,6 +28,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
   const matchingCountries = COUNTRIES.filter((item) => item.toLowerCase().includes(countrySearch.trim().toLowerCase()));
 
   const setSkill = (skill: Skill, value: number) => {
+    if (!Number.isFinite(value)) return;
     setSkills((current) => ({
       ...current,
       [skill]: Math.min(HERO_SKILL_MAX, Math.max(HERO_SKILL_MIN, Math.round(value * 100) / 100)),
@@ -90,7 +91,9 @@ export function HeroForm({ busy, onCancel, onCreate }: {
                 onLayout={({ nativeEvent }) => setTrackWidths((current) => ({ ...current, [key]: nativeEvent.layout.width }))}
                 onPress={({ nativeEvent }) => {
                   const width = trackWidths[key];
-                  if (width) setSkill(key, HERO_SKILL_MIN + (nativeEvent.locationX / width) * (HERO_SKILL_MAX - HERO_SKILL_MIN));
+                  if (width && Number.isFinite(nativeEvent.locationX)) {
+                    setSkill(key, HERO_SKILL_MIN + (nativeEvent.locationX / width) * (HERO_SKILL_MAX - HERO_SKILL_MIN));
+                  }
                 }}
               >
                 <View pointerEvents="none" style={styles.skillTrack}>

@@ -11,13 +11,75 @@ const core = require('../../game/core/index.ts');
 const operations = require('../../game/core/tournaments/tournamentOperations.ts');
 const hero = { name: 'Test Hero', country: 'Denmark', age: 20, skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 
+test('qualification keeps winners on their original bracket paths across multiple rounds', () => {
+  const career = core.createCareer(hero, 21);
+  const players = career.players.slice(0, 8);
+  const ids = players.map(player => player.id);
+  const slots = [ids[0], ids[7], ids[3], ids[4], ids[2], ids[5], ids[6], ids[1]];
+  const tournament = { ...career.tournaments[0], admissionRanking: ids, qualificationDraw: [slots], qualificationPaths: [slots], qualifyingRounds: [] };
+  const rng = core.createRandom(123);
+  let state = operations.playQualificationRound(tournament, players, rng);
+  const first = state.tournament.qualifyingRounds[0];
+  assert.equal(first.length, 4);
+  const positions = first.map(match => [match.player1Id, match.player2Id]);
+  assert.ok(positions[0].includes(ids[0]));
+  assert.ok(positions[3].includes(ids[1]));
+  assert.ok(positions[1].some(id => id === ids[2] || id === ids[3]));
+  assert.ok(positions[2].some(id => id === ids[2] || id === ids[3]));
+  state = operations.playQualificationRound(state.tournament, state.players, rng);
+  const second = state.tournament.qualifyingRounds[1];
+  assert.equal(second.length, 2);
+  assert.deepEqual([second[0].player1Id, second[0].player2Id], [first[0].winnerId, first[1].winnerId]);
+  assert.deepEqual([second[1].player1Id, second[1].player2Id], [first[2].winnerId, first[3].winnerId]);
+  state = operations.playQualificationRound(state.tournament, state.players, rng);
+  assert.deepEqual([state.tournament.qualifyingRounds[2][0].player1Id, state.tournament.qualifyingRounds[2][0].player2Id],
+    second.map(match => match.winnerId));
+});
+
+test('qualifiers are randomly mixed with lower-ranked direct entrants in the main draw', () => {
+  const career = core.createCareer(hero, 44);
+  const players = career.players.slice(0, 20);
+  const ids = players.map(player => player.id);
+  const event = { ...career.tournaments[0], drawSize: 16, qualificationCapacity: 16, entryFee: 0, applications: ids };
+  let state = operations.admitTournament(event, players, ids, core.createRandom(1));
+  state = operations.playQualificationRound(state.tournament, state.players, core.createRandom(28));
+  const qualifiers = new Set(state.tournament.qualificationPaths.map(path => path[0]));
+  assert.equal(qualifiers.size, 4);
+  const matchesForSeedOne = new Set();
+  for (let seed = 1; seed <= 80; seed++) {
+    const draw = operations.createMainDraw(state.tournament, core.createRandom(seed));
+    for (const match of draw.rounds[0]) {
+      const pair = [match.player1Id, match.player2Id];
+      assert.equal(pair.filter(id => ids.slice(0, 8).includes(id)).length, 1);
+      if (pair.includes(ids[0])) matchesForSeedOne.add(qualifiers.has(pair.find(id => id !== ids[0])));
+    }
+  }
+  assert.deepEqual(matchesForSeedOne, new Set([true, false]), 'seed 1 can face a qualifier or a direct entrant');
+});
+
+test('16-player draws randomize protected seed bands in bracket order', () => {
+  const career = core.createCareer(hero, 42);
+  const ids = career.players.slice(0, 16).map(player => player.id);
+  const event = { ...career.tournaments[0], drawSize: 16, qualificationCapacity: 0, entryFee: 0, applications: ids };
+  const admitted = operations.admitTournament(event, career.players, ids, core.createRandom(1)).tournament;
+  const draws = Array.from({ length: 20 }, (_, i) => operations.createMainDraw(admitted, core.createRandom(i + 1)));
+  for (const draw of draws) {
+    const matches = draw.rounds[0].map(match => [match.player1Id, match.player2Id].map(id => ids.indexOf(id) + 1));
+    assert.ok(matches[0].includes(1)); assert.ok(matches[7].includes(2));
+    assert.ok(matches[3].some(seed => seed === 3 || seed === 4));
+    assert.ok(matches[4].some(seed => seed === 3 || seed === 4));
+    for (const index of [1, 2, 5, 6]) assert.ok(matches[index].some(seed => seed >= 5 && seed <= 8));
+  }
+  assert.ok(new Set(draws.map(draw => JSON.stringify(draw.rounds[0]))).size > 1);
+});
+
 test('40 accepted applicants pay once, qualify for 32, and finish a valid knockout', () => {
   const career = core.createCareer(hero, 42);
   const players = career.players.slice(0, 40).map(player => ({ ...player, balance: 1000 }));
   const ids = players.map(player => player.id);
   const event = { ...career.tournaments[0], drawSize: 32, qualificationCapacity: 32,
     entryFee: 50, prizePool: 5000, applications: ids };
-  let state = operations.admitTournament(event, players, ids);
+  let state = operations.admitTournament(event, players, ids, core.createRandom(1));
   assert.equal(state.tournament.entrants.length, 40);
   assert.equal(state.tournament.directEntrants.length, 24);
   assert.equal(state.tournament.qualificationPaths.length, 8);
@@ -27,7 +89,7 @@ test('40 accepted applicants pay once, qualify for 32, and finish a valid knocko
     state = operations.playQualificationRound(state.tournament, state.players, rng);
   }
   assert.equal(state.tournament.qualifyingRounds.flat().length, 8);
-  state.tournament = operations.createMainDraw(state.tournament);
+  state.tournament = operations.createMainDraw(state.tournament, rng);
   assert.equal(state.tournament.seeds.length, 32);
   assert.equal(state.tournament.rounds.length, 5);
   while (state.tournament.status !== 'completed') state = operations.playRound(state.tournament, state.players, rng);
@@ -42,7 +104,7 @@ test('admission charges only accepted affordable entrants and ranks its waitlist
   const ids = players.map(player => player.id);
   const event = { ...career.tournaments[0], drawSize: 8, qualificationCapacity: 0,
     entryFee: 50, applications: ids };
-  const result = operations.admitTournament(event, players, ids);
+  const result = operations.admitTournament(event, players, ids, core.createRandom(1));
   assert.equal(result.tournament.entrants.length, 8);
   assert.ok(!result.tournament.entrants.includes(ids[1]));
   assert.deepEqual(result.tournament.waitlist, ids.slice(9));
@@ -56,14 +118,14 @@ test('uneven qualifying paths give byes without extra matches and produce 32 fin
   const players = career.players.slice(0, 49).map(player => ({ ...player, balance: 1000 }));
   const ids = players.map(player => player.id);
   const event = { ...career.tournaments[0], drawSize: 32, qualificationCapacity: 32, entryFee: 0, applications: ids };
-  let state = operations.admitTournament(event, players, ids);
+  let state = operations.admitTournament(event, players, ids, core.createRandom(1));
   assert.equal(state.tournament.qualificationPaths.length, 16);
   const rng = core.createRandom(44);
   state = operations.playQualificationRound(state.tournament, state.players, rng);
   assert.ok(state.tournament.qualificationPaths.some(path => path.length > 1));
   while (state.tournament.qualificationPaths.some(path => path.length > 1)) state = operations.playQualificationRound(state.tournament, state.players, rng);
   assert.equal(state.tournament.qualifyingRounds.flat().length, 49 - 32);
-  const draw = operations.createMainDraw(state.tournament);
+  const draw = operations.createMainDraw(state.tournament, rng);
   assert.equal(draw.seeds.length, 32);
   assert.equal(new Set(draw.seeds).size, 32);
 });
@@ -73,8 +135,8 @@ test('underfilled main draw assigns byes without simulating a win', () => {
   const players = career.players.slice(0, 6);
   const ids = players.map(player => player.id);
   const event = { ...career.tournaments[0], drawSize: 8, qualificationCapacity: 8, entryFee: 0, applications: ids };
-  const state = operations.admitTournament(event, players, ids);
-  const draw = operations.createMainDraw(state.tournament);
+  const state = operations.admitTournament(event, players, ids, core.createRandom(1));
+  const draw = operations.createMainDraw(state.tournament, core.createRandom(64));
   const byes = draw.rounds[0].filter(match => match.winnerId && !match.player1Id !== !match.player2Id);
   assert.equal(byes.length, 2);
   assert.deepEqual(new Set(byes.map(match => match.winnerId)), new Set(ids.slice(0, 2)));

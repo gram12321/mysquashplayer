@@ -7,7 +7,7 @@ import type { RandomStream } from '../random';
 import { WEEKS_PER_SEASON } from '../career/CareerConstants';
 import { EVENT_FORMATS, EVENT_WEEKS, FREE_EVENT_ACCESS_BALANCE, TOURNAMENT_CATALOGUE } from './TournamentConstants';
 import type { Tournament } from './TournamentTypes';
-import { knockoutSeedOrder, planQualification } from './qualificationOperations';
+import { createQualificationDraw, knockoutSeedOrder, planQualification } from './qualificationOperations';
 import { applyMatchCondition } from '../players/playerOperations';
 
 export function hasFreeEventAccess(player: Player, tournament: Tournament): boolean {
@@ -20,7 +20,7 @@ export function getTournamentChampionPoints(tournament: Tournament): number {
 }
 
 /** Close registration, rank applications and collect accepted players' fees atomically. */
-export function admitTournament(tournament: Tournament, players: Player[], ranking: readonly string[]): { tournament: Tournament; players: Player[] } {
+export function admitTournament(tournament: Tournament, players: Player[], ranking: readonly string[], random: RandomStream): { tournament: Tournament; players: Player[] } {
   if (tournament.status !== 'upcoming') throw new Error('Registration already closed.');
   const applicants = new Set(tournament.applications);
   const eligible = ranking.filter(id => applicants.has(id) && (players.find(player => player.id === id)?.balance ?? -1) >= tournament.entryFee);
@@ -34,11 +34,12 @@ export function admitTournament(tournament: Tournament, players: Player[], ranki
   const waitlist = eligible.filter(id => !accepted.includes(id));
   if (accepted.length < 2) return { tournament: { ...tournament, status: 'cancelled', admissionRanking: [...ranking], waitlist }, players };
   const plan = planQualification(accepted, tournament.drawSize);
+  const qualificationDraw = createQualificationDraw(plan, ranking, random);
   const feesPaid = Object.fromEntries(accepted.map(id => [id, tournament.entryFee]));
   return {
     tournament: { ...tournament, status: 'inProgress', admissionRanking: [...ranking], entrants: accepted,
       directEntrants: plan.directEntrants, qualifyingEntrants: plan.paths.flatMap(path => path.entrants),
-      qualificationPaths: plan.paths.map(path => path.entrants), feesPaid, waitlist },
+      qualificationDraw, qualificationPaths: qualificationDraw.map(path => path.filter((id): id is string => id !== null)), feesPaid, waitlist },
     players: players.map(player => accepted.includes(player.id) ? { ...player, balance: player.balance - tournament.entryFee } : player),
   };
 }
@@ -49,23 +50,24 @@ export function playQualificationRound(tournament: Tournament, players: Player[]
   const matches: Match[] = [];
   const paths = tournament.qualificationPaths.map((path, pathIndex) => {
     if (path.length <= 1) return path;
-    const bracketSize = 2 ** Math.ceil(Math.log2(path.length));
-    const matchCount = path.length - bracketSize / 2;
-    const byeCount = path.length - 2 * matchCount;
-    const winners = path.slice(0, byeCount);
-    for (let i = 0; i < matchCount; i++) {
-      const id1 = path[byeCount + i]; const id2 = path[path.length - 1 - i];
+    const slots = tournament.qualifyingRounds.length === 0 ? tournament.qualificationDraw[pathIndex] : path;
+    const winners: string[] = [];
+    let matchNumber = 0;
+    for (let i = 0; i < slots.length; i += 2) {
+      const id1 = slots[i]; const id2 = slots[i + 1];
+      if (!id1 || !id2) { if (id1 || id2) winners.push((id1 ?? id2)!); continue; }
+      matchNumber++;
       const player1 = updated.get(id1); const player2 = updated.get(id2);
       if (!player1 || !player2) throw new Error('Unknown qualifying player.');
       const result = simulateMatch(player1, player2, random, tournament.country);
       updated.set(id1, applyMatchCondition(result.player1, result.winnerId === id1));
       updated.set(id2, applyMatchCondition(result.player2, result.winnerId === id2));
-      matches.push({ id: `${tournament.id}-q${tournament.qualifyingRounds.length + 1}-p${pathIndex + 1}-m${i + 1}`,
+      matches.push({ id: `${tournament.id}-q${tournament.qualifyingRounds.length + 1}-p${pathIndex + 1}-m${matchNumber}`,
         round: tournament.qualifyingRounds.length + 1, player1Id: id1, player2Id: id2,
         winnerId: result.winnerId, endEnergy: result.endEnergy, games: result.games });
       winners.push(result.winnerId);
     }
-    return winners.sort((a, b) => tournament.admissionRanking.indexOf(a) - tournament.admissionRanking.indexOf(b));
+    return winners;
   });
   return { tournament: { ...tournament, qualificationPaths: paths,
     qualifyingRounds: matches.length ? [...tournament.qualifyingRounds, matches] : tournament.qualifyingRounds },
@@ -73,13 +75,36 @@ export function playQualificationRound(tournament: Tournament, players: Player[]
 }
 
 /** Initialize a seeded main bracket; automatic advances represent byes, not matches. */
-export function createMainDraw(tournament: Tournament): Tournament {
-  if (tournament.qualificationPaths.some(path => path.length !== 1)) throw new Error('Qualifying is not complete.');
-  const selected = new Set([...tournament.directEntrants, ...tournament.qualificationPaths.map(path => path[0])]);
+export function createMainDraw(tournament: Tournament, random: RandomStream): Tournament {
+  if (tournament.rounds.length) {
+    if (tournament.qualificationPaths.some(path => path.length !== 1)) throw new Error('Qualifying is not complete.');
+    const replacements = new Map<string, string>();
+    tournament.qualificationPaths.forEach((path, index) => {
+      const representative = tournament.admissionRanking.find(id => tournament.qualificationDraw[index]?.includes(id));
+      if (representative && path[0]) replacements.set(representative, path[0]);
+    });
+    const rounds: Match[][] = tournament.rounds.map(round => round.map(match => ({ ...match, player1Id: match.player1Id ? replacements.get(match.player1Id) ?? match.player1Id : null, player2Id: match.player2Id ? replacements.get(match.player2Id) ?? match.player2Id : null, winnerId: null })));
+    rounds.slice(1).forEach(round => round.forEach(match => { match.player1Id = null; match.player2Id = null; }));
+    rounds[0].forEach((match, index) => { if (!!match.player1Id !== !!match.player2Id) { match.winnerId = match.player1Id ?? match.player2Id; const next = rounds[1]?.[Math.floor(index / 2)]; if (next) { if (index % 2 === 0) next.player1Id = match.winnerId; else next.player2Id = match.winnerId; } } });
+    return { ...tournament, seeds: tournament.seeds.map(id => replacements.get(id) ?? id), rounds };
+  }
+  const representatives = tournament.qualificationPaths.map((path, index) => tournament.admissionRanking.find(id => tournament.qualificationDraw[index]?.includes(id)) ?? path[0]).filter((id): id is string => !!id);
+  const selected = new Set([...tournament.directEntrants, ...representatives]);
   const seeds = tournament.admissionRanking.filter(id => selected.has(id));
   if (seeds.length < 2) throw new Error('Insufficient main draw entrants.');
   const size = 2 ** Math.ceil(Math.log2(seeds.length));
   const order = knockoutSeedOrder(size);
+  // Draw equivalent seed bands into their protected bracket positions.
+  for (let boundary = 2; boundary < size; boundary *= 2) {
+    const first = boundary + 1;
+    const last = boundary * 2;
+    const positions = order.map((seed, index) => ({ seed, index }))
+      .filter(({ seed }) => seed >= first && seed <= last && seed <= seeds.length).map(({ index }) => index);
+    for (let i = positions.length - 1; i > 0; i--) {
+      const j = Math.floor(random.next() * (i + 1));
+      [order[positions[i]], order[positions[j]]] = [order[positions[j]], order[positions[i]]];
+    }
+  }
   const rounds: Match[][] = Array.from({ length: Math.log2(size) }, (_, round) =>
     Array.from({ length: size / 2 ** (round + 1) }, (_, index) => ({
       id: `${tournament.id}-r${round + 1}-m${index + 1}`, round: round + 1,
@@ -109,7 +134,7 @@ export function createSeason(season: number): Tournament[] {
     entryFee: format.entryFee, prizePool: format.prizePool, prestige: format.prestige,
     registrationOpenDay: Math.max((season - 1) * WEEKS_PER_SEASON * 7 + 1, baseDay - 19), registrationCloseDay: baseDay + 2,
     startDay, endDay: roundDays[roundDays.length - 1],
-    applications: [], directEntrants: [], qualifyingEntrants: [], waitlist: [], qualifyingRounds: [], qualificationPaths: [], admissionRanking: [], roundDays, feesPaid: {}, prizeAwards: {},
+    applications: [], applicationDays: {}, directEntrants: [], qualifyingEntrants: [], waitlist: [], qualifyingRounds: [], qualificationDraw: [], qualificationPaths: [], admissionRanking: [], roundDays, feesPaid: {}, prizeAwards: {},
     status: 'upcoming', heroEntered: null, entrants: [], seeds: [], rounds: [], awards: [], championId: null,
   };
   }));

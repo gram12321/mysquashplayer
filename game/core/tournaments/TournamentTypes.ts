@@ -20,10 +20,12 @@ export interface Tournament {
   startDay: number;
   endDay: number;
   applications: string[];
+  applicationDays: Record<string, number>;
   directEntrants: string[];
   qualifyingEntrants: string[];
   waitlist: string[];
   qualifyingRounds: Match[][];
+  qualificationDraw: (string | null)[][];
   qualificationPaths: string[][];
   admissionRanking: string[];
   roundDays: number[];
