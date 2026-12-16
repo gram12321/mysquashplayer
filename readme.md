@@ -23,4 +23,4 @@ Run `pnpm test` for the focused game and persistence tests, and `pnpm typecheck`
 
 ## Documentation
 
-The [documentation workflow](docs/WorkingDocs/documentation-workflow.md) describes the purpose and boundaries of the project documents. Start repository work with [AGENTS.md](AGENTS.md).
+Start repository work with [AGENTS.md](AGENTS.md) and the [project router](skills/mobilegamedev-gram/SKILL.md). The [documentation workflow](docs/WorkingDocs/documentation-workflow.md) describes document ownership, and [PROJECT_INFO.md](docs/WorkingDocs/PROJECT_INFO.md) provides the repository inventory and supplementary commands.

@@ -23,7 +23,7 @@ Read [design.md](../../docs/WorkingDocs/design.md) for the approved product, tec
 
 ## Session Context and Evidence
 
-For a task, read only the smallest relevant current context. Start with repository instructions and the project overview if present; then inspect the approved design decision, the relevant domain rules, and the implementation files that actually exist. Use a glossary or relationship map only when present and relevant. Do not require a fixed document set or treat stale documents as current authority.
+Build a sufficiently thorough picture of the task's relevant context before making recommendations or edits. Start with repository instructions and the project overview, then investigate the applicable approved design decisions, domain rules, documentation, source, tests, and history as the task warrants. For nontrivial work, delegate independent context-research slices to subagents by default; give each a bounded area and ask for evidence, gaps, and relevant file references. The orchestrator synthesizes those findings and checks primary sources before relying on them. Research broadly within the relevant problem area, not indiscriminately across unrelated parts of the repository. Use glossaries and relationship maps when they help; never treat stale documents, plans, or graph results as current authority without verification.
 
 When planning or reporting, distinguish:
 
@@ -68,7 +68,15 @@ List only files and commands confirmed by the checkout. Prefer explicit commands
 | Documentation maintenance | `../toolsskills/documentation-maintenance/SKILL.md` | Creating, revising, moving, or cleaning project docs. |
 | Behavior-preserving code cleanup | `../toolsskills/code-cleanup/SKILL.md` | The user requests scoped code cleanup or simplification. |
 
-Use one matching specialist workflow unless the task genuinely needs more. Parallel work is opt-in; follow `../superpowers/dispatching-parallel-agents/SKILL.md` only when explicitly requested.
+Use one matching specialist workflow unless the task genuinely needs more. For independent parallel work, follow `../superpowers/dispatching-parallel-agents/SKILL.md` alongside the orchestration rules below.
+
+## Orchestration and Completion
+
+For nontrivial research, review, documentation, skills, coding, or testing, the user-facing agent is the orchestrator by default, subject to the user's instructions and host capabilities. Delegate substantive, bounded work when possible; assign non-overlapping edit ownership, integrate and review the results, and verify the outcome. Trivial isolated tasks need no delegation. For subagents, default to GPT-6.0 Luna when available. Use GPT-6.1 Terra for advanced or complex work when available. In general, prefer a cheaper available model when it is sufficient for the assigned task, but do not assign advanced coding or reasoning work to a model unlikely to handle it adequately. Respect host model availability and restrictions; report a material delegation limitation rather than blocking the task.
+
+Maintain a short Markdown task tracker for orchestrated work with task, owner, status, and result or blocker. Update it as work progresses, including integration and verification. Use a session workspace when available; otherwise use an appropriate project-local working document if file edits are in scope. For research-only work that prohibits project edits, use a temporary location outside the repository. The tracker is a working record, not product authority; avoid committing it unless requested or genuinely useful as a task record.
+
+Complete all authorized work without repeatedly asking permission or stopping at a partial result. Ask only when essential human input, authorization, or intervention is actually required; proceed with independent work meanwhile. Do not treat an unapproved expansion as authorized, and respect explicit limits on external or irreversible actions.
 
 ## Documentation and Verification
 

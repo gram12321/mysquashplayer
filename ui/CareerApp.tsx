@@ -91,7 +91,8 @@ export function CareerApp() {
         {(detail || screen === 'create') && <IconButton icon="arrow-left" accessibilityLabel="Go back" onPress={goBack} />}
         <View style={styles.grow}>
           <Text style={shell.headerTitle}>{title}</Text>
-          {career && playing && <Text style={shell.headerMeta}>{formatGameDate(career)}</Text>}
+          {career && playing && <Text style={shell.headerMeta}>{formatGameDate(career.absoluteDay, career.week)}</Text>}
+          {career && playing && <Text style={shell.headerMeta}>Balance {formatEuro(career.players.find((item) => item.id === career.heroId)?.balance ?? 0)}</Text>}
         </View>
         {playing && screen !== 'inbox' && <View>
           <IconButton icon={unread ? 'bell-badge-outline' : 'bell-outline'} accessibilityLabel={unread ? `Updates, ${unread} unread` : 'Updates'} onPress={() => setRoutes((current) => [...current, { screen: 'inbox' }])} />
@@ -112,7 +113,7 @@ export function CareerApp() {
       </View>}
       {busy && status !== 'loading' && <ActivityIndicator accessibilityLabel="Saving" style={{ padding: 6 }} />}
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {status === 'loading' && <View style={styles.intro}><ActivityIndicator accessibilityLabel="Loading career" /><Text style={styles.muted}>Loading your careerâ€¦</Text></View>}
+        {status === 'loading' && <View style={styles.intro}><ActivityIndicator accessibilityLabel="Loading career" /><Text style={styles.muted}>Loading your career…</Text></View>}
         {status === 'error' && <View style={styles.card}>
           <Text style={styles.sectionTitle}>Unable to load career</Text>
           <Text style={styles.muted}>You can retry or deliberately reset the local save. Resetting removes the saved career.</Text>
@@ -128,7 +129,7 @@ export function CareerApp() {
         <View style={styles.card}>
           <Text style={styles.eyebrow}>CAREER SAVE</Text>
           <Text style={styles.sectionTitle}>{career ? 'Career exists' : 'No saved career'}</Text>
-          {career && <Text style={styles.muted}>Season {career.season} Â· Week {career.week} Â· Day {career.dayOfWeek}</Text>}
+          {career && <Text style={styles.muted}>{formatGameDate(career.absoluteDay, career.week)}</Text>}
           <Button mode="outlined" textColor={colors.error} disabled={busy || !career} onPress={() => setDialog('admin-reset')}>Reset game</Button>
           <Text style={styles.muted}>Permanently deletes the current local career and returns to player creation.</Text>
         </View>
@@ -142,7 +143,7 @@ export function CareerApp() {
           {career && <View style={styles.card}>
             <Text style={styles.eyebrow}>Saved career</Text>
             <Text style={styles.sectionTitle}>{career.players.find((item) => item.id === career.heroId)?.name}</Text>
-            <Text style={styles.muted}>Season {career.season} Â· Week {career.week}</Text>
+            <Text style={styles.muted}>Season {career.season} · Week {career.week}</Text>
             <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} buttonColor={colors.accent} disabled={busy} onPress={() => setScreen('home')}>Continue career</Button>
           </View>}
           <Button mode={career ? 'outlined' : 'contained'} style={styles.button} contentStyle={styles.buttonContent} buttonColor={career ? undefined : colors.accent} disabled={busy} onPress={() => career ? setDialog('replace') : setScreen('create')}>New career</Button>
@@ -162,7 +163,7 @@ export function CareerApp() {
             const match = event ? [...event.qualifyingRounds.flat(), ...event.rounds.flat()].find((item) => item.id === notification.matchId) : undefined;
             const heroWon = match?.winnerId === career.heroId;
             const wins = match && getGameWins(match);
-            const score = match && wins ? (match.player1Id === career.heroId ? `${wins.player1}â€“${wins.player2}` : `${wins.player2}â€“${wins.player1}`) : '';
+            const score = match && wins ? (match.player1Id === career.heroId ? `${wins.player1}–${wins.player2}` : `${wins.player2}–${wins.player1}`) : '';
             const label = notification.type === 'draw' ? 'Draw ready' : notification.type === 'missedEntry' ? 'Entry missed' : notification.type === 'heroMatch' ? `${heroWon ? 'Match won' : 'Match lost'} - ${score}`
               : notification.type === 'admitted' ? 'Application accepted' : notification.type === 'rejected' ? 'Application unsuccessful' : notification.type === 'waitlisted' ? 'Placed on waitlist'
                 : notification.type === 'fee' ? 'Entry fee charged'
@@ -178,7 +179,7 @@ export function CareerApp() {
             }}>
               <View style={styles.between}><Text style={styles.value}>{label}</Text>{!notification.read && <Text style={styles.eyebrow}>NEW</Text>}</View>
               <Text style={styles.body}>{event?.name ?? 'Tournament'}</Text>
-              <Text style={styles.muted}>Season {Math.floor(day / daysPerSeason) + 1} Â· Week {Math.floor((day % daysPerSeason) / DAYS_PER_WEEK) + 1} Â· Day {(day % DAYS_PER_WEEK) + 1}</Text>
+              <Text style={styles.muted}>{formatGameDate(notification.absoluteDay, Math.floor((day % daysPerSeason) / DAYS_PER_WEEK) + 1)}</Text>
             </Pressable>;
           })}
         </View>}

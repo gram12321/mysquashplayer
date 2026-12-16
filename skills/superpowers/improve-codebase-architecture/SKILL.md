@@ -28,4 +28,4 @@ Use this skill only for an explicit architecture/refactor review. It is not a ma
 
 - Follow verified project layout and documented ownership; do not invent unapproved layers or conventions.
 - Do not introduce Supabase, schema changes, or shared abstractions without explicit approval.
-- Do not use subagents unless the user explicitly requests parallel work and `dispatching-parallel-agents` applies.
+- Follow the project router's orchestration default; use `dispatching-parallel-agents` for suitable independent parallel work.

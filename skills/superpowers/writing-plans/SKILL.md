@@ -22,7 +22,7 @@ Use a short header with goal, scope, constraints, architecture, files, and verif
 - focused tests or manual Android-emulator verification where applicable;
 - documentation updates when a durable decision changes.
 
-Keep tasks small enough to review independently. Include commands only when the scaffold confirms they exist. Do not include a commit, branch, PR, worktree, subagent, migration, or cloud step unless the user has approved it.
+Keep tasks small enough to review independently. Include commands only when the scaffold confirms they exist. Follow the project router's orchestration default for delegation. Do not include a commit, branch, PR, worktree, migration, or cloud step unless the user has approved it.
 
 ## Storage And Handoff
 

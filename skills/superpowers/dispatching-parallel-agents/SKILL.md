@@ -1,6 +1,6 @@
 ---
 name: dispatching-parallel-agents
-description: Use only when the user explicitly requests parallel or delegated work and two or more independent development, research, documentation, or design tasks can proceed without shared files or sequential dependencies.
+description: Use when two or more independent development, research, documentation, or design tasks can proceed in parallel with bounded ownership.
 ---
 
 # Dispatching Parallel Agents
@@ -9,7 +9,7 @@ Use parallel agents to shorten independent development or research work. The pri
 
 ## When To Use
 
-Use this workflow only when the user explicitly asks for delegation, parallel work, or multiple agents, and all of these are true:
+Follow the project router's orchestration default, subject to user and host constraints. Use this parallel workflow when all of these are true:
 
 - At least two tasks are genuinely independent.
 - Each task has a bounded goal and a clear output.
@@ -29,7 +29,6 @@ Good candidates:
 - Tasks edit the same files, database schema, router, shared types, or package configuration.
 - One task's result determines another task's implementation.
 - The work is small enough for one agent to finish faster than coordination would.
-- The user has not requested parallel or delegated work.
 
 ## Workflow
 
@@ -70,6 +69,6 @@ Constraints:
 
 ## Example
 
-For an explicitly requested research pass, delegate one agent to evaluate Expo SQLite save patterns and another to evaluate React Native Paper component coverage. Both return evidence and recommendations; the primary agent makes the stack or architecture decision afterward.
+For a research pass, delegate one agent to evaluate Expo SQLite save patterns and another to evaluate React Native Paper component coverage. Both return evidence and recommendations; the primary agent makes the stack or architecture decision afterward.
 
 For implementation, delegate a documented game-economy module and a separate read-only documentation audit only when they share no files or contracts.

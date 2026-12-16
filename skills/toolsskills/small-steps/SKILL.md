@@ -28,9 +28,8 @@ Make the smallest useful change that satisfies the user's request. This is the d
 
 - Minimum implementation first.
 - Advise the user toward the smallest change that completes the request.
-- Ask before major changes.
-- No plans or design docs while using this skill.
-- No DB schemas, migrations, or persisted data-shape changes without user permission.
+- Complete the authorized task; do not stop for renewed permission when the user has already requested or approved the necessary work. Ask only when essential human input or authorization for an unapproved scope expansion is required, and continue independent work where possible.
+- Do not create formal plans or design docs for routine small-steps work. This does not prohibit a task tracker required by an orchestration workflow; use the appropriate workflow when the task is not small.
 - Keep user feedback minimal: short status updates, blockers, and final result only.
 - Do not bundle opportunistic cleanup, refactors, renames, formatting churn, or "while here" improvements.
 
@@ -38,7 +37,7 @@ Make the smallest useful change that satisfies the user's request. This is the d
 
 Before editing, identify the smallest file set and behavior surface that can satisfy the request.
 
-If the minimum implementation appears to require any of these, stop and ask permission before implementing:
+If the minimum implementation appears to require any of these, assess whether it is already within the user's requested or approved scope. If so, proceed under the applicable project rules; otherwise avoid expanding the scope and ask only if authorization is necessary to complete the task:
 
 - New database schema, migration, table, column, RLS policy, or seed data.
 - New dependency, framework, build tool, or generated project structure.
@@ -46,7 +45,7 @@ If the minimum implementation appears to require any of these, stop and ask perm
 - Several new types, interfaces, classes, or abstractions.
 - A design document, implementation plan, or formal work breakdown.
 
-When asking, give the minimum viable suggestion:
+When authorization is genuinely needed, give the minimum viable suggestion:
 
 ```text
 This needs <major change> to satisfy the request. Minimum path: <one sentence>. Proceed?
@@ -62,11 +61,13 @@ Allowed:
 - Adding one narrow local type if it makes the implementation safer and smaller.
 - Extracting a helper only when it reduces real duplication in the touched code.
 
-Ask first when:
+Reassess scope when:
 
 - More than one new exported type/interface/class is needed.
 - A new abstraction would become part of the shared public module surface.
 - The implementation starts needing a new domain model instead of a direct behavior change.
+
+If these are necessary to fulfill the authorized request, proceed; do not ask again merely because a listed condition applies. Otherwise, avoid unapproved expansion and request authorization only if it is essential.
 
 ## Work Loop
 
@@ -86,7 +87,7 @@ Ask first when:
 
 ## Red Flags
 
-Stop and narrow scope if you are about to say:
+Reassess and narrow unrequested scope if you are about to say:
 
 - "While I am here..."
 - "This would be a good time to refactor..."
@@ -95,7 +96,7 @@ Stop and narrow scope if you are about to say:
 - "Let's introduce an abstraction..."
 - "This simple request should become a larger cleanup..."
 
-All of these mean: return to the user's request, find the minimum implementation, or ask permission.
+Return to the user's request and find the minimum complete implementation. Continue authorized work, and ask only when essential human input or authorization is missing.
 
 ## Verification
 

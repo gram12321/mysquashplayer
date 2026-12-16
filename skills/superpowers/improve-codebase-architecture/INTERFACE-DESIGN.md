@@ -14,6 +14,6 @@ Use this reference when an approved architecture review needs alternatives for a
 - Game-rule interfaces must be independent of React Native, Zustand, Expo SQLite, and display formatting.
 - UI interfaces should express events and render-ready data, not persistence or formula details.
 - Persistence interfaces should express deliberate snapshots and restore results, not player-facing business rules.
-- Do not introduce backend/cloud, accounts, sync, migration, or multi-agent design work without explicit user approval.
+- Do not introduce backend/cloud, accounts, sync, or migration without explicit user approval.
 
-If the user explicitly requests parallel design exploration, use `../dispatching-parallel-agents/SKILL.md` only after dividing the work into non-overlapping research scopes.
+Follow the project router's orchestration default. For parallel design exploration, use `../dispatching-parallel-agents/SKILL.md` after dividing the work into non-overlapping research scopes.

@@ -18,6 +18,6 @@ Execute an approved plan without expanding its scope or taking ownership of Git 
 ## Constraints
 
 - Do not automatically create a branch, worktree, commit, pull request, or merge.
-- Do not dispatch agents unless the user explicitly requests parallel work and `../dispatching-parallel-agents/SKILL.md` applies.
+- Follow the project router's orchestration default; use `../dispatching-parallel-agents/SKILL.md` for suitable independent parallel work.
 - If a plan changes game direction, persistence shape, cloud scope, package choice, or a large architecture boundary, return to the user for approval.
 - Use `../finishing-a-development-branch/SKILL.md` only when the user explicitly asks to finish a branch or choose an integration action.

@@ -25,7 +25,7 @@ Review the actual diff and requirements. This is an explicit quality workflow, n
 
 ## Constraints
 
-- Do not modify code, create a commit, push, open a pull request, or dispatch a reviewer agent unless the user separately asks.
-- A second reviewer or parallel review is allowed only when the user explicitly requests delegation and scopes do not overlap.
+- Do not modify code, create a commit, push, or open a pull request unless the user separately asks.
+- Follow the project router's orchestration default for reviewer agents; keep parallel review scopes bounded and non-overlapping.
 
 Use `code-reviewer.md` as the review-output template.

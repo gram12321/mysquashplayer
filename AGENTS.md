@@ -27,7 +27,7 @@ Use the number to communicate scope and uncertainty, not confidence or effort:
 - `4`: cross-cutting behavior, new architecture, uncertain rendering/input behavior, or durable data changes.
 - `5`: a major product decision, irreversible/external action, or ambiguity that blocks safe progress.
 
-Follow with a concise plan, the skills and tools you expect to use, and whether the task is research/design with no code edits or a change that requires reading current project context. Do not add a long ritual or ask questions whose answers are already in the repository.
+Follow with a concise plan, expected skills and tools, and one scope statement: research/design with no project file edits; documentation or skill changes; or code changes (including combined code and documentation). State when the scope changes. Do not add a long ritual or ask questions whose answers are already in the repository.
 
 ## Project Rules
 
@@ -43,8 +43,8 @@ Follow with a concise plan, the skills and tools you expect to use, and whether 
 - Never commit or merge without a direct human request or authorization. Before any human-authorized commit or merge, update [versionlog.md](docs/WorkingDocs/versionlog.md) with the actual changes included and ensure the operation includes that update. Version-log maintenance does not itself authorize a commit or merge. Do not push, launch a development server, create a release build, or run broad verification unless the user explicitly asks or the task clearly justifies it.
 - Choose verification by impact: run focused tests for the files or behavior changed. Do not run the full test suite for every change; reserve it for cross-cutting work, changes affecting many domains, or an integration/release checkpoint.
 - Use focused verification and report only checks that actually ran.
-- When user gives a task, finish the task. Dont stop until entire task is completed unless human intervention is absolutly nessesary. 
-- For any task larger than a trivial change, the default use of agents is that the agent talking to the human is the orchestrator of the task, coordinating other agents as needed to complete it. Generally subagents are spawned for researching corrent codebase and/or relevant local repos for references, coding task, documentation, and testing. It is encouraged to use parrallel agents. Any number of subagents are allowed. By default use GPT-6-luna as subagents.
+- Complete the entire authorized task, including integration and appropriate verification. Do not stop for another approval or a partial status when authorization already covers the work. Ask only when essential human input, authorization, or intervention is actually required; continue independent work where possible.
+- For nontrivial work, orchestrate and delegate by default as described in the [project router](skills/mobilegamedev-gram/SKILL.md), subject to host capabilities and higher-priority instructions.
 
 ## Documentation
 

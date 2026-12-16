@@ -6,7 +6,7 @@ import { DAYS_PER_WEEK, WEEKS_PER_SEASON, getConditionStrengthAdjustment, getNex
 import { CONDITION } from '../game/core/players/PlayerConstants';
 import { colors, styles } from './styles';
 import { conditionLabel, statColor } from './statPresentation';
-import { formatEuro } from './formatting';
+import { formatEuro, formatGameDate } from './formatting';
 
 type Commands = {
   busy: boolean;
@@ -21,7 +21,8 @@ function roundName(roundCount: number, index: number): string {
 
 function gameDay(day: number): string {
   const offset = day - 1;
-  return `S${Math.floor(offset / (DAYS_PER_WEEK * WEEKS_PER_SEASON)) + 1} · W${Math.floor((offset % (DAYS_PER_WEEK * WEEKS_PER_SEASON)) / DAYS_PER_WEEK) + 1} · D${offset % DAYS_PER_WEEK + 1}`;
+  const week = Math.floor((offset % (DAYS_PER_WEEK * WEEKS_PER_SEASON)) / DAYS_PER_WEEK) + 1;
+  return formatGameDate(day, week, false);
 }
 
 function allMatches(tournament: Tournament): Match[] {
@@ -132,7 +133,7 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
   const unread = career.notifications.filter((notification) => !notification.read).reverse();
   return <View style={styles.list}>
     <View style={styles.intro}>
-      <Text style={styles.eyebrow}>Season {career.season} · Week {career.week} · Day {career.dayOfWeek}</Text>
+      <Text style={styles.eyebrow}>{formatGameDate(career.absoluteDay, career.week)}</Text>
       <Text style={styles.title}>Your tour, {hero.name}</Text>
       <Pressable onPress={() => onPlayer(hero.id)} accessibilityRole="button" accessibilityLabel={`View ${hero.name}'s profile`} style={local.heroStrip}>
         <View style={styles.grow}><Text style={styles.value}>{hero.name}</Text><Text style={styles.muted}>{hero.country} · {rank?.points ?? 0} ranking points · {formatEuro(hero.balance)}</Text></View>
