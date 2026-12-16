@@ -15,6 +15,8 @@ export interface Player extends HeroInput {
   id: string;
   isHero: boolean;
   condition: PlayerCondition;
+  balance: number;
+  initialRankingPoints: number;
 }
 
 export interface PlayerCondition {

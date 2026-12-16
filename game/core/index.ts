@@ -14,4 +14,6 @@ export * from './rankings/rankingOperations';
 export * from './tournaments/TournamentTypes';
 export * from './tournaments/TournamentConstants';
 export * from './tournaments/tournamentOperations';
+export * from './tournaments/qualificationOperations';
+export * from './tournaments/npcRegistration';
 export * from './random';

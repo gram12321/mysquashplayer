@@ -3,7 +3,7 @@ import type { Tournament } from '../tournaments/TournamentTypes';
 
 export interface CareerNotification {
   id: string;
-  type: 'draw' | 'heroMatch' | 'missedEntry' | 'tournamentComplete';
+  type: 'draw' | 'heroMatch' | 'missedEntry' | 'tournamentComplete' | 'admitted' | 'waitlisted' | 'rejected' | 'fee' | 'prize' | 'cancelled';
   absoluteDay: number;
   tournamentId: string;
   matchId: string | null;

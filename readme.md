@@ -4,7 +4,7 @@ MySquashPlayer is a mobile-first, local-first, single-player Android game about 
 
 ## Game direction
 
-Create a player, enter a generated tournament season, follow simulated matches and brackets, and compete for ranking points. Skills are fixed while energy, match form and morale change through play and recovery; training, skill progression and finances remain future design topics. See [gameflow.md](docs/WorkingDocs/gameflow.md) for implemented rules and [design.md](docs/WorkingDocs/design.md) for product direction.
+Create a player, choose tournaments on a generated tour, follow qualifying and knockout draws, and compete for ranking points and prize money. Skills are fixed while energy, match form and morale change through play and recovery. The initial economy covers entry fees and prizes; training and skill progression remain future design topics. See [gameflow.md](docs/WorkingDocs/gameflow.md) for implemented rules and [design.md](docs/WorkingDocs/design.md) for product direction.
 
 ## Development
 

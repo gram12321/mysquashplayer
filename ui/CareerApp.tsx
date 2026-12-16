@@ -7,7 +7,7 @@ import { careerStore, useCareerStore } from '../game';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON, getGameWins, type HeroInput } from '../game/core';
 import { CalendarView, HomeView, PlayerView, RankingsView, TournamentView } from './CareerViews';
 import { HeroForm } from './HeroForm';
-import { formatGameDate } from './formatting';
+import { formatEuro, formatGameDate } from './formatting';
 import { colors, styles } from './styles';
 
 type Screen = 'start' | 'create' | 'home' | 'calendar' | 'tournament' | 'rankings' | 'player' | 'profile' | 'inbox' | 'admin';
@@ -159,11 +159,15 @@ export function CareerApp() {
           {career.notifications.length === 0 && <View style={styles.card}><Text style={styles.muted}>Your updates will appear here as your career progresses.</Text></View>}
           {[...career.notifications].reverse().map((notification) => {
             const event = career.tournaments.find((item) => item.id === notification.tournamentId);
-            const match = event?.rounds.flat().find((item) => item.id === notification.matchId);
+            const match = event ? [...event.qualifyingRounds.flat(), ...event.rounds.flat()].find((item) => item.id === notification.matchId) : undefined;
             const heroWon = match?.winnerId === career.heroId;
             const wins = match && getGameWins(match);
             const score = match && wins ? (match.player1Id === career.heroId ? `${wins.player1}â€“${wins.player2}` : `${wins.player2}â€“${wins.player1}`) : '';
-            const label = notification.type === 'draw' ? 'Draw ready' : notification.type === 'missedEntry' ? 'Entry missed' : notification.type === 'heroMatch' ? `${heroWon ? 'Match won' : 'Match lost'} Â· ${score}` : 'Tournament complete';
+            const label = notification.type === 'draw' ? 'Draw ready' : notification.type === 'missedEntry' ? 'Entry missed' : notification.type === 'heroMatch' ? `${heroWon ? 'Match won' : 'Match lost'} - ${score}`
+              : notification.type === 'admitted' ? 'Application accepted' : notification.type === 'rejected' ? 'Application unsuccessful' : notification.type === 'waitlisted' ? 'Placed on waitlist'
+                : notification.type === 'fee' ? 'Entry fee charged'
+                  : notification.type === 'prize' ? `Prize money - ${formatEuro(event?.prizeAwards[career.heroId] ?? 0)}`
+                    : notification.type === 'cancelled' ? 'Tournament cancelled' : 'Tournament complete';
             const day = notification.absoluteDay - 1;
             const daysPerSeason = DAYS_PER_WEEK * WEEKS_PER_SEASON;
             return <Pressable key={notification.id} accessibilityRole="button" accessibilityLabel={`${label}, ${event?.name ?? 'tournament'}${notification.read ? '' : ', unread'}`} style={[styles.card, !notification.read && shell.unreadCard]} disabled={busy} onPress={() => {

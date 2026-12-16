@@ -9,12 +9,10 @@ export function getRankings(career: Career): RankingEntry[] {
       && award.absoluteWeek > career.absoluteWeek - RANKING_WINDOW_WEEKS);
   return career.players.map(player => {
     const playerAwards = awards.filter(award => award.playerId === player.id);
-    return { player, points: playerAwards.reduce((sum, award) => sum + award.points, 0), awards: playerAwards, rank: 0 };
+    return { player, points: playerAwards.reduce((sum, award) => sum + award.points, 0)
+      + (career.absoluteWeek <= RANKING_WINDOW_WEEKS ? player.initialRankingPoints : 0), awards: playerAwards, rank: 0 };
   }).sort((a, b) => {
     if (a.points !== b.points) return b.points - a.points;
-    const aName = a.player.name.trim().normalize('NFKD').toLowerCase();
-    const bName = b.player.name.trim().normalize('NFKD').toLowerCase();
-    if (aName !== bName) return aName < bName ? -1 : 1;
     return a.player.id < b.player.id ? -1 : a.player.id > b.player.id ? 1 : 0;
   }).map((entry, index) => ({ ...entry, rank: index + 1 }));
 }

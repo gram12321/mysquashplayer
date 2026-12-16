@@ -2,7 +2,7 @@ import { createRandom, randomInteger } from '../random';
 import {
   COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
   HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_FIRST_NAMES,
-  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION,
+  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION, STARTING_BALANCE, NPC_BALANCE_MIN, NPC_BALANCE_MAX,
 } from './PlayerConstants';
 import type { HeroInput, Player, Skills } from './PlayerTypes';
 import type { Placement } from '../rankings/RankingTypes';
@@ -44,10 +44,12 @@ export function applyMatchCondition(player: Player, won: boolean): Player {
   } };
 }
 
-export function applyTournamentMorale(player: Player, seed: number, placement: Placement): Player {
-  if (!Number.isInteger(seed) || seed < 1 || seed > 16) throw new Error('Invalid tournament seed.');
-  const expectedTier = seed === 1 ? 4 : seed === 2 ? 3 : seed <= 4 ? 2 : seed <= 8 ? 1 : 0;
-  const actualTier: Record<Placement, number> = { champion: 4, finalist: 3, semifinalist: 2, quarterfinalist: 1, firstRound: 0 };
+export function applyTournamentMorale(player: Player, seed: number, placement: Placement, drawSize = 16): Player {
+  if (!Number.isInteger(seed) || seed < 1 || seed > drawSize) throw new Error('Invalid tournament seed.');
+  const stages = Math.log2(drawSize);
+  const expectedTier = Math.max(0, stages - Math.ceil(Math.log2(seed)));
+  const actualTier: Record<Placement, number> = { champion: stages, finalist: stages - 1, semifinalist: stages - 2,
+    quarterfinalist: stages - 3, roundOf16: stages - 4, roundOf32: stages - 5, firstRound: 0, qualifying: 0 };
   return { ...player, condition: { ...player.condition,
     morale: clampCondition(player.condition.morale + (actualTier[placement] - expectedTier) * CONDITION.tournamentMoralePerTier) } };
 }
@@ -75,7 +77,8 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
   validateHeroInput(input);
   const random = createRandom(seed);
   const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country, age: input.age,
-    skills: { ...input.skills }, condition: initialCondition(), isHero: true }];
+    skills: { ...input.skills }, condition: initialCondition(), isHero: true, balance: STARTING_BALANCE,
+    initialRankingPoints: randomInteger(random, 1, 100) }];
   for (let index = 0; index < NPC_COUNT; index++) {
     const pick = <T>(items: readonly T[]): T => items[randomInteger(random, 0, items.length - 1)];
     players.push({
@@ -86,6 +89,7 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
         physical: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
         mental: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
       }, condition: initialCondition(), isHero: false,
+      balance: randomInteger(random, NPC_BALANCE_MIN, NPC_BALANCE_MAX), initialRankingPoints: randomInteger(random, 1, 100),
     });
   }
   return { players, randomState: random.getState() };

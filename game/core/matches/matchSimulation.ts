@@ -3,6 +3,7 @@ import { fatiguePlayerForPoint, getConditionStrengthAdjustment } from '../player
 import type { RandomStream } from '../random';
 import { GAMES_TO_WIN, MAX_POINT_PROBABILITY, MIN_POINT_PROBABILITY, POINTS_TO_WIN_GAME, POINT_PROBABILITY_DIVISOR } from './MatchConstants';
 import type { GameScore, Match } from './MatchTypes';
+import { HOME_ADVANTAGE } from './MatchConstants';
 
 export function getGameWins(match: Match): { player1: number; player2: number } {
   return match.games.reduce((wins, game) => ({
@@ -11,18 +12,18 @@ export function getGameWins(match: Match): { player1: number; player2: number } 
   }), { player1: 0, player2: 0 });
 }
 
-export function pointWinProbability(player1: Player, player2: Player): number {
+export function pointWinProbability(player1: Player, player2: Player, venueCountry?: string): number {
   const strength = (player: Player) => {
     const values = [player.skills.technical, player.skills.physical, player.skills.mental];
     if (values.some(value => !Number.isFinite(value) || value < 0 || value > 1)) throw new Error('Invalid player skills.');
     return values.reduce((sum, value) => sum + value, 0) / values.length
-      + getConditionStrengthAdjustment(player);
+      + getConditionStrengthAdjustment(player) + (venueCountry && player.country === venueCountry ? HOME_ADVANTAGE : 0);
   };
   return Math.max(MIN_POINT_PROBABILITY, Math.min(MAX_POINT_PROBABILITY,
     0.5 + (strength(player1) - strength(player2)) / POINT_PROBABILITY_DIVISOR));
 }
 
-export function simulateMatch(player1: Player, player2: Player, random: RandomStream): { winnerId: string; games: GameScore[]; player1: Player; player2: Player; endEnergy: { player1: number; player2: number } } {
+export function simulateMatch(player1: Player, player2: Player, random: RandomStream, venueCountry?: string): { winnerId: string; games: GameScore[]; player1: Player; player2: Player; endEnergy: { player1: number; player2: number } } {
   if (player1.id === player2.id) throw new Error('A player cannot play against themselves.');
   const games: GameScore[] = [];
   let wins1 = 0;
@@ -32,7 +33,7 @@ export function simulateMatch(player1: Player, player2: Player, random: RandomSt
     let score2 = 0;
     const points: (1 | 2)[] = [];
     while (Math.max(score1, score2) < POINTS_TO_WIN_GAME || Math.abs(score1 - score2) < 2) {
-      if (random.next() < pointWinProbability(player1, player2)) { score1++; points.push(1); } else { score2++; points.push(2); }
+      if (random.next() < pointWinProbability(player1, player2, venueCountry)) { score1++; points.push(1); } else { score2++; points.push(2); }
       player1 = fatiguePlayerForPoint(player1);
       player2 = fatiguePlayerForPoint(player2);
     }

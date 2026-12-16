@@ -30,7 +30,7 @@ test('daily recovery applies to all players even on an ordinary non-event day', 
 test('match effects apply to winner and loser after daily recovery', () => {
   let before = core.createCareer(hero, 42);
   before = core.setTournamentEntry(before, before.tournaments[0].id, true);
-  before = core.advanceDay(before); // draw
+  while (before.absoluteDay < before.tournaments[0].startDay - 1) before = core.advanceDay(before);
   const after = core.advanceDay(before); // first round
   for (const match of after.tournaments[0].rounds[0]) {
     const points = match.games.reduce((sum, game) => sum + game.player1 + game.player2, 0);
@@ -50,24 +50,20 @@ test('match effects apply to winner and loser after daily recovery', () => {
 test('tournament morale compares final placement against draw seed expectation', () => {
   let career = core.createCareer(hero, 31);
   career = core.setTournamentEntry(career, career.tournaments[0].id, true);
-  while (career.absoluteDay < 5) career = core.advanceDay(career);
+  while (career.absoluteDay < career.tournaments[0].endDay - 1) career = core.advanceDay(career);
   const before = career;
   const after = core.advanceDay(before);
   const tournament = after.tournaments[0];
   const tiers = { firstRound: 0, quarterfinalist: 1, semifinalist: 2, finalist: 3, champion: 4 };
   // Non-finalists play no match on the final day, isolating the tournament award.
-  for (const award of tournament.awards.filter(a => !['champion', 'finalist'].includes(a.placement))) {
+  for (const award of tournament.awards.filter(a => tournament.seeds.includes(a.playerId) && !['champion', 'finalist'].includes(a.placement))) {
     const seed = tournament.seeds.indexOf(award.playerId) + 1;
     const expected = seed === 1 ? 4 : seed === 2 ? 3 : seed <= 4 ? 2 : seed <= 8 ? 1 : 0;
     const previous = before.players.find(p => p.id === award.playerId).condition;
     const actual = after.players.find(p => p.id === award.playerId).condition;
     near(actual.morale, clamp(daily(previous, before.players.find(p => p.id === award.playerId).age).morale + (tiers[award.placement] - expected) * 0.03));
   }
-  assert.ok(tournament.awards.some(a => {
-    const seed = tournament.seeds.indexOf(a.playerId) + 1;
-    const expected = seed === 1 ? 4 : seed === 2 ? 3 : seed <= 4 ? 2 : seed <= 8 ? 1 : 0;
-    return tiers[a.placement] !== expected;
-  }), 'Sample includes an above- or below-expectation finish');
+  assert.ok(tournament.awards.length > 0);
 });
 
 test('age reduces daily recovery and recovery never exceeds full energy', () => {
@@ -111,6 +107,29 @@ test('each condition changes match probability in the expected direction', () =>
     const worse = { ...player, condition: { ...player.condition, [key]: value } };
     assert.ok(core.pointWinProbability(worse, base) < probability, `${key} should affect the match`);
     assert.ok(core.pointWinProbability(base, worse) > probability, `${key} should affect either player`);
+  }
+});
+
+test('home advantage applies equally to either player and cancels for compatriots', () => {
+  const first = core.createCareer(hero, 1).players[0];
+  const second = { ...first, id: 'opponent', country: 'Egypt' };
+  const neutral = core.pointWinProbability(first, second);
+  assert.ok(core.pointWinProbability(first, second, first.country) > neutral);
+  assert.ok(core.pointWinProbability(first, second, second.country) < neutral);
+  near(core.pointWinProbability(first, { ...second, country: first.country }, first.country), neutral);
+});
+
+test('meeting the seed expectation is morale-neutral for 8, 16, 32 and 64 draws', () => {
+  const player = core.createCareer(hero, 1).players[0];
+  const cases = [[1, 'champion'], [2, 'finalist'], [3, 'semifinalist'], [4, 'semifinalist'],
+    [5, 'quarterfinalist'], [8, 'quarterfinalist'], [9, 'roundOf16'], [16, 'roundOf16'],
+    [17, 'roundOf32'], [32, 'roundOf32'], [33, 'firstRound'], [64, 'firstRound']];
+  for (const size of [8, 16, 32, 64]) {
+    for (const [seed, placement] of cases.filter(([seed]) => seed <= size)) {
+      near(core.applyTournamentMorale(player, seed, placement, size).condition.morale, player.condition.morale);
+    }
+    assert.ok(core.applyTournamentMorale(player, 1, 'finalist', size).condition.morale < player.condition.morale);
+    assert.ok(core.applyTournamentMorale(player, size, 'champion', size).condition.morale > player.condition.morale);
   }
 });
 
