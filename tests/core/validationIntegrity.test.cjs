@@ -7,7 +7,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(result.outputText, filename);
 };
 const core = require('../../game/core/index.ts');
-const hero = { name: 'Integrity', country: 'Denmark', age: 20, skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
+const hero = { name: 'Integrity', country: 'Denmark', hometown: 'Copenhagen', age: 20, skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 const copy = value => JSON.parse(JSON.stringify(value));
 const rejects = value => assert.throws(() => core.validateCareer(value), /invalid or incompatible/);
 

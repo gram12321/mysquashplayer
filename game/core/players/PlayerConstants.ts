@@ -1,12 +1,13 @@
 export const HERO_SKILL_MIN = 0.3;
 export const CONDITION = {
-  min: 0, max: 1, initialEnergy: 1, initialMatchForm: 0.7, neutralMorale: 0.5,
+  min: 0, max: 1, initialEnergy: 1, neutralForm: 0.5, initialMatchForm: 0.7, neutralMorale: 0.5,
   dailyEnergyRecovery: 0.08, recoveryAgeBaseline: 20, recoveryAgePenalty: 0.015, minimumRecoveryMultiplier: 0.5,
-  dailyMatchFormDecay: 0.0025, dailyMoraleRecovery: 0.005,
+  dailyFormRecovery: 0.001, dailyMatchFormDecay: 0.0025, dailyMoraleRecovery: 0.005,
+  matchFormResultChange: 0.02,
   matchEnergyCostPerPoint: 0.0025, fatiguePhysicalBaseline: 0.5, fatiguePhysicalDivisor: 1,
   fatigueMatchFormBaseline: 0.7, fatigueMatchFormDivisor: 2, matchFormGain: 0.05,
   matchMoraleChange: 0.04, tournamentMoralePerTier: 0.03,
-  energyStrengthWeight: 0.08, matchFormStrengthWeight: 0.04, moraleStrengthWeight: 0.04,
+  energyStrengthWeight: 0.08, formStrengthWeight: 0.04, matchFormStrengthWeight: 0.04, moraleStrengthWeight: 0.04,
 } as const;
 export const HERO_SKILL_MAX = 0.7;
 export const HERO_SKILL_TOTAL = 1.5;
@@ -24,6 +25,16 @@ export const COUNTRIES = [
   'Australia', 'Canada', 'Denmark', 'Egypt', 'England', 'France', 'Germany',
   'India', 'Malaysia', 'New Zealand', 'Pakistan', 'Spain', 'United States',
 ] as const;
+/** Player towns; tournament venues stay a separate event catalogue. */
+export const PLAYER_HOMETOWNS: Record<(typeof COUNTRIES)[number], readonly string[]> = {
+  Australia: ['Melbourne', 'Sydney', 'Perth', 'Brisbane'], Canada: ['Toronto', 'Vancouver', 'Montreal', 'Calgary'],
+  Denmark: ['Copenhagen', 'Aarhus', 'Odense', 'Aalborg'], Egypt: ['Cairo', 'Alexandria', 'Giza'],
+  England: ['London', 'Birmingham', 'Manchester', 'Leeds'], France: ['Paris', 'Lyon', 'Marseille', 'Bordeaux'],
+  Germany: ['Berlin', 'Hamburg', 'Munich', 'Frankfurt'], India: ['Mumbai', 'Delhi', 'Chennai', 'Bengaluru'],
+  Malaysia: ['Kuala Lumpur', 'George Town', 'Johor Bahru', 'Ipoh'], 'New Zealand': ['Auckland', 'Wellington', 'Christchurch', 'Dunedin'],
+  Pakistan: ['Lahore', 'Karachi', 'Islamabad', 'Peshawar'], Spain: ['Barcelona', 'Madrid', 'Valencia', 'Seville'],
+  'United States': ['New York', 'Chicago', 'Cleveland', 'Los Angeles', 'Boston', 'Houston'],
+};
 export const NPC_FIRST_NAMES = [
   'Alex', 'Amira', 'Avery', 'Cameron', 'Charlie', 'Dara', 'Eden', 'Elliot',
   'Farah', 'Harper', 'Hayden', 'Jules', 'Kai', 'Leila', 'Luca', 'Mika',

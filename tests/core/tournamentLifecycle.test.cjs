@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, filename) => {
 };
 const core = require('../../game/core/index.ts');
 const operations = require('../../game/core/tournaments/tournamentOperations.ts');
-const hero = { name: 'Test Hero', country: 'Denmark', age: 20, skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
+const hero = { name: 'Test Hero', country: 'Denmark', hometown: 'Copenhagen', age: 20, skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 
 test('qualification keeps winners on their original bracket paths across multiple rounds', () => {
   const career = core.createCareer(hero, 21);

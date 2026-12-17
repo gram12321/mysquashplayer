@@ -7,6 +7,7 @@ export interface Skills {
 export interface HeroInput {
   name: string;
   country: string;
+  hometown: string;
   age: number;
   skills: Skills;
 }
@@ -21,6 +22,7 @@ export interface Player extends HeroInput {
 
 export interface PlayerCondition {
   energy: number;
+  form: number;
   matchForm: number;
   morale: number;
 }

@@ -2,7 +2,7 @@ import { createElement, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button, Chip, Dialog, Portal, Text } from 'react-native-paper';
 
-import { DAYS_PER_WEEK, WEEKS_PER_SEASON, getConditionStrengthAdjustment, getNextTournament, getGameWins, getRankings, getTournamentChampionPoints, getTournamentEntryError, getTournamentWithdrawalError, hasFreeEventAccess, type Career, type Match, type Player, type Tournament } from '../game/core';
+import { DAYS_PER_WEEK, WEEKS_PER_SEASON, expectedNpcSignups, getConditionStrengthAdjustment, getNextTournament, getGameWins, getRankings, getTournamentChampionPoints, getTournamentEntryError, getTournamentWithdrawalError, hasFreeEventAccess, type Career, type Match, type Player, type Tournament } from '../game/core';
 import { CONDITION } from '../game/core/players/PlayerConstants';
 import { colors, styles } from './styles';
 import { conditionLabel, statColor } from './statPresentation';
@@ -52,6 +52,7 @@ function Condition({ player, compact = false }: { player: Player; compact?: bool
   const roundedAdjustment = Math.round(adjustment * 1000) / 10;
   const values = [
     { key: 'energy', label: 'Energy', value: player.condition.energy, description: 'Restores over time; matches use energy.' },
+    { key: 'form', label: 'Form', value: player.condition.form, description: 'Builds with wins and fades slowly toward neutral.' },
     { key: 'matchForm', label: 'Match form', value: player.condition.matchForm, description: 'Improves by playing; gradually fades between matches.' },
     { key: 'morale', label: 'Morale', value: player.condition.morale, description: 'Changes with results and tournament expectations.' },
   ] as const;
@@ -275,6 +276,11 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
         : playerSort === 'name' ? pa.name.localeCompare(pb.name) : ra - rb || pa.name.localeCompare(pb.name);
     return playerSortDescending ? -order : order;
   });
+  const signupOutlook = expectedNpcSignups(career.players, rankings.map(entry => entry.player.id), tournament);
+  const qualifierIsKnown = (id: string) => {
+    const pathIndex = tournament.qualificationDraw.findIndex(path => path.includes(id));
+    return pathIndex < 0 || tournament.qualificationPaths[pathIndex]?.length === 1;
+  };
   const sortPlayersBy = (key: 'signup' | 'country' | 'name' | 'wr') => {
     if (playerSort === key) setPlayerSortDescending(value => !value);
     else { setPlayerSort(key); setPlayerSortDescending(false); }
@@ -284,12 +290,13 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
     const player = career.players.find((item) => item.id === id);
     const ranking = rankings.find((entry) => entry.player.id === id);
     const seed = tournament.seeds.indexOf(id) + 1;
+    const pendingQualifier = tournament.qualifyingEntrants.includes(id) && tournament.rounds.length > 0 && !qualifierIsKnown(id);
     return <View style={[local.tournamentPlayer, styles.grow]}>
-      {player && <CountryFlag country={player.country} />}
-      <Text style={[styles.body, local.tournamentPlayerName]} numberOfLines={1}>{playerName(career, id)}{id === career.heroId ? ' · You' : ''}</Text>
+      {!pendingQualifier && player && <CountryFlag country={player.country} />}
+      <Text style={[styles.body, local.tournamentPlayerName]} numberOfLines={1}>{pendingQualifier ? 'Qualifier' : playerName(career, id)}{!pendingQualifier && id === career.heroId ? ' · You' : ''}</Text>
       {seed > 0 && <Text style={local.seedBadge}>[{seed}]</Text>}
-      {tournament.qualifyingEntrants.includes(id) && <Text style={local.seedBadge}>[Q]</Text>}
-      {showRankBadge && ranking && <Text style={local.worldRankBadge}>WR #{ranking.rank}</Text>}
+      {!pendingQualifier && tournament.qualifyingEntrants.includes(id) && <Text style={local.seedBadge}>[Q]</Text>}
+      {!pendingQualifier && showRankBadge && ranking && <Text style={local.worldRankBadge}>WR #{ranking.rank}</Text>}
     </View>;
   };
   const hero = career.players.find((player) => player.id === career.heroId);
@@ -306,7 +313,8 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
       <Text style={styles.muted}>Entry {formatEuro(tournament.entryFee)} · Prize pool {formatEuro(tournament.prizePool)} · Prestige {tournament.prestige}</Text>
       <Text style={styles.muted}>Champion: {getTournamentChampionPoints(tournament)} ranking points · Prize shares depend on the final field.</Text>
       {hero && hasFreeEventAccess(hero, tournament) && <Text style={styles.value}>Low-balance access: a place is reserved for you if this event is oversubscribed.</Text>}
-      {career.players.find((player) => player.id === career.heroId)?.country === tournament.country && <Text style={styles.value}>Home tournament</Text>}
+      {career.players.find((player) => player.id === career.heroId)?.country === tournament.country && <Text style={styles.value}>Home-country tournament</Text>}
+      {career.players.find((player) => player.id === career.heroId)?.hometown === tournament.city && <Text style={styles.value}>Home-town tournament</Text>}
       {admission && <Text style={styles.value}>{admission}</Text>}
       {tournament.championId && <Text style={styles.value}>Champion: {playerName(career, tournament.championId)}</Text>}
       <LatestResults career={career} tournament={tournament} onMatch={(matchId) => setSelectedMatch(allMatches(tournament).find((match) => match.id === matchId) ?? null)} />
@@ -334,6 +342,7 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
         </Pressable>;
       })}
     </>)}
+    {section === 'players' && <View>{(['Highly expected', 'Expected', 'Considering', 'Might sign up'] as const).map((label, index) => <View key={label} style={styles.card}><Text style={styles.eyebrow}>{label}</Text>{signupOutlook[index].map(({ player }) => <Pressable key={player.id} onPress={() => onPlayer(player.id)} accessibilityRole="button" style={local.listRow}>{renderTournamentPlayer(player.id)}<Text style={styles.muted}>{player.hometown}</Text></Pressable>)}</View>)}</View>}
     {section === 'players' && <><View style={local.playerTableHeader}>{([['signup', 'Signup', local.tableCol], ['country', 'Country', local.tableCountry], ['name', 'Name', local.tableName], ['wr', 'WR', local.tableRank]] as const).map(([key, label, style]) => <Pressable key={key} onPress={() => sortPlayersBy(key)} accessibilityRole="button" accessibilityLabel={`Sort by ${label}${playerSort === key ? playerSortDescending ? ', descending' : ', ascending' : ''}`} style={style}><Text style={[local.tableHeaderText, playerSort === key && local.tableHeaderSelected]}>{label}{playerSort === key ? playerSortDescending ? ' ↓' : ' ↑' : ''}</Text></Pressable>)}</View>{sortedApplications.map((id) => { const player = career.players.find(p => p.id === id)!; const rank = rankings.find(r => r.player.id === id)?.rank; return <Pressable key={id} onPress={() => onPlayer(id)} accessibilityRole="button" accessibilityLabel={playerName(career, id)} style={local.playerTableRow}><Text numberOfLines={1} style={local.tableCol}>{gameDay(tournament.applicationDays[id])}</Text><Text numberOfLines={1} style={local.tableCountry}>{player.country}</Text><View style={local.tableName}>{renderTournamentPlayer(id, false)}</View><View style={local.tableRank}><Text numberOfLines={1} style={local.worldRankBadge}>{rank ? `WR #${rank}` : 'WR –'}</Text></View></Pressable>; })}</>}
     {section === 'results' && (awards.length === 0 ? <Text style={local.empty}>Final placements and points appear when the tournament is complete.</Text> : awards.map((award) => <Pressable key={award.playerId} onPress={() => onPlayer(award.playerId)} accessibilityRole="button" accessibilityLabel={`${playerName(career, award.playerId)}, ${placementLabels[award.placement] ?? award.placement}, ${award.points} points`} style={local.listRow}><View style={styles.grow}>{renderTournamentPlayer(award.playerId)}<Text style={styles.muted}>{placementLabels[award.placement] ?? award.placement} · {formatEuro(tournament.prizeAwards[award.playerId] ?? 0)}</Text></View><Text style={styles.value}>+{award.points} pts</Text></Pressable>))}
     <MatchDialog career={career} tournament={tournament} match={selectedMatch} onDismiss={() => setSelectedMatch(null)} onPlayer={onPlayer} />
@@ -393,7 +402,7 @@ export function PlayerView({ career, player, onMatch }: { career: Career; player
         <View style={local.skillBar}><View style={[local.skillFill, { width: `${player.skills[skill] * 100}%`, backgroundColor: statColor(player.skills[skill]) }]} /></View>
       </View>)}
       <View style={local.conditionCards}>
-        {([['⚡', 'Energy', 'energy', player.condition.energy], ['✨', 'Morale', 'morale', player.condition.morale], ['🔥', 'Match form', 'matchForm', player.condition.matchForm]] as const).map(([icon, label, key, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: statColor(value) }]}>{icon} {Math.round(value * 100)}%</Text><Text style={local.playerMuted}>{conditionLabel(key, value)}</Text></View>)}
+        {([['⚡', 'Energy', 'energy', player.condition.energy], ['📈', 'Form', 'form', player.condition.form], ['✨', 'Morale', 'morale', player.condition.morale], ['🔥', 'Match form', 'matchForm', player.condition.matchForm]] as const).map(([icon, label, key, value]) => <View key={label} style={local.conditionCard}><Text style={local.playerMuted}>{label}</Text><Text style={[local.conditionValue, { color: statColor(value) }]}>{icon} {Math.round(value * 100)}%</Text><Text style={local.playerMuted}>{conditionLabel(key, value)}</Text></View>)}
       </View>
       <Text style={local.playerMuted}>Match strength: {getConditionStrengthAdjustment(player) > 0 ? '+' : ''}{Math.round(getConditionStrengthAdjustment(player) * 1000) / 10} from condition</Text>
       <Text style={local.playerSection}>📚  RECENT MATCHES</Text>

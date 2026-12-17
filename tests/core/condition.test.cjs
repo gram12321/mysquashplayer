@@ -8,23 +8,23 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(result.outputText, filename);
 };
 const core = require('../../game/core/index.ts');
-const hero = { name: 'Condition Test', country: 'Denmark', age: 25,
+const hero = { name: 'Condition Test', country: 'Denmark', hometown: 'Copenhagen', age: 25,
   skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 const clamp = value => Math.max(0, Math.min(1, value));
-const daily = (c, age = 20) => ({ energy: clamp(c.energy + 0.08 * Math.max(0.5, 1 - Math.max(0, age - 20) * 0.015)), matchForm: clamp(c.matchForm - 0.0025),
+const daily = (c, age = 20) => ({ energy: clamp(c.energy + 0.08 * Math.max(0.5, 1 - Math.max(0, age - 20) * 0.015)), form: c.form + Math.sign(0.5 - c.form) * Math.min(Math.abs(0.5 - c.form), 0.001), matchForm: clamp(c.matchForm - 0.0025),
   morale: c.morale > 0.5 ? Math.max(0.5, c.morale - 0.005) : Math.min(0.5, c.morale + 0.005) });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
 
 test('daily recovery applies to all players even on an ordinary non-event day', () => {
   let career = core.createCareer(hero, 21);
   while (career.absoluteDay < 7) career = core.advanceDay(career);
-  career = { ...career, players: career.players.map(p => ({ ...p, condition: { energy: 0.55, matchForm: 0.73, morale: 0.35 } })) };
+  career = { ...career, players: career.players.map(p => ({ ...p, condition: { energy: 0.55, form: 0.68, matchForm: 0.73, morale: 0.35 } })) };
   const next = core.advanceDay(career);
   for (const player of next.players) {
     const previous = career.players.find(p => p.id === player.id);
     assert.deepEqual(player.condition, daily(previous.condition, previous.age));
   }
-  assert.deepEqual(career.players[0].condition, { energy: 0.55, matchForm: 0.73, morale: 0.35 });
+  assert.deepEqual(career.players[0].condition, { energy: 0.55, form: 0.68, matchForm: 0.73, morale: 0.35 });
 });
 
 test('match effects apply to winner and loser after daily recovery', () => {
@@ -40,6 +40,7 @@ test('match effects apply to winner and loser after daily recovery', () => {
       const start = daily(old.condition, old.age);
       const cost = 0.0025 * (1 + (0.5 - old.skills.physical)) * (1 + (0.7 - start.matchForm) / 2);
       near(actual.energy, clamp(start.energy - points * cost));
+      near(actual.form, clamp(start.form + (id === match.winnerId ? 0.02 : -0.02)));
       near(actual.matchForm, clamp(start.matchForm + 0.05));
       near(actual.morale, clamp(start.morale + (id === match.winnerId ? 0.04 : -0.04)));
     }
@@ -103,7 +104,7 @@ test('each condition changes match probability in the expected direction', () =>
   const base = { ...player, id: 'opponent' };
   const probability = core.pointWinProbability(player, base);
   near(probability, 0.5);
-  for (const [key, value] of [['energy', 0.5], ['matchForm', 0.3], ['morale', 0.1]]) {
+  for (const [key, value] of [['energy', 0.5], ['form', 0.3], ['matchForm', 0.3], ['morale', 0.1]]) {
     const worse = { ...player, condition: { ...player.condition, [key]: value } };
     assert.ok(core.pointWinProbability(worse, base) < probability, `${key} should affect the match`);
     assert.ok(core.pointWinProbability(base, worse) > probability, `${key} should affect either player`);
@@ -112,11 +113,12 @@ test('each condition changes match probability in the expected direction', () =>
 
 test('home advantage applies equally to either player and cancels for compatriots', () => {
   const first = core.createCareer(hero, 1).players[0];
-  const second = { ...first, id: 'opponent', country: 'Egypt' };
+  const second = { ...first, id: 'opponent', country: 'Egypt', hometown: 'Cairo' };
   const neutral = core.pointWinProbability(first, second);
-  assert.ok(core.pointWinProbability(first, second, first.country) > neutral);
-  assert.ok(core.pointWinProbability(first, second, second.country) < neutral);
-  near(core.pointWinProbability(first, { ...second, country: first.country }, first.country), neutral);
+  assert.ok(core.pointWinProbability(first, second, { country: first.country, city: 'Paris' }) > neutral);
+  assert.ok(core.pointWinProbability(first, second, { country: second.country, city: 'Cairo' }) < neutral);
+  near(core.pointWinProbability(first, { ...second, country: first.country, hometown: first.hometown }, { country: first.country, city: first.hometown }), neutral);
+  assert.ok(core.pointWinProbability(first, second, { country: 'France', city: first.hometown }) > neutral, 'hometown advantage');
 });
 
 test('meeting the seed expectation is morale-neutral for 8, 16, 32 and 64 draws', () => {
