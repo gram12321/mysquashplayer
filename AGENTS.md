@@ -8,7 +8,7 @@ Start repository work with `skills/mobilegamedev-gram/SKILL.md`. It is the defau
 
 For cross-file or architectural questions, follow the Graphify guidance in that router skill when `graphify-out/graph.json` is available. Treat graph results as navigation, then verify claims against source.
 
-Use `skills/toolsskills/small-steps/SKILL.md` as the default working style. Select another local specialist skill under `skills/` only when the user explicitly requests it or the task clearly requires that discipline.
+The default workflow is orchestration: research relevant context thoroughly, create and maintain a task document, and delegate to subagents as described in the project router. Use `skills/toolsskills/small-steps/SKILL.md` only for trivial isolated tasks too small for subagents. Select other local specialist skills when the user explicitly requests them or the task clearly requires that discipline.
 
 
 ## AI check
@@ -44,7 +44,7 @@ Follow with a concise plan, expected skills and tools, and one scope statement: 
 - Choose verification by impact: run focused tests for the files or behavior changed. Do not run the full test suite for every change; reserve it for cross-cutting work, changes affecting many domains, or an integration/release checkpoint.
 - Use focused verification and report only checks that actually ran.
 - Complete the entire authorized task, including integration and appropriate verification. Do not stop for another approval or a partial status when authorization already covers the work. Ask only when essential human input, authorization, or intervention is actually required; continue independent work where possible.
-- For nontrivial work, orchestrate and delegate by default as described in the [project router](skills/mobilegamedev-gram/SKILL.md), subject to host capabilities and higher-priority instructions.
+- For every non-trivial task, spawn at least one subagent early and create and maintain a `task.md` tracker, following the [project router](skills/mobilegamedev-gram/SKILL.md). This is an explicit project request for subagents and delegation, even when the current user prompt does not repeat it. If a higher-priority instruction actually prohibits delegation or the tool is unavailable, record the specific restriction and complete the work yourself.
 
 ## Documentation
 

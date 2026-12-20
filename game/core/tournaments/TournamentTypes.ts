@@ -9,9 +9,9 @@ export interface Tournament {
   season: number;
   week: number;
   absoluteWeek: number;
-  drawSize: 8 | 16 | 32 | 64;
+  drawSize: 8 | 16 | 24 | 32 | 48 | 64;
   qualificationCapacity: number;
-  tier: 'Challenger' | 'Bronze' | 'Silver' | 'Gold' | 'Platinum';
+  tier: 'Challenger 3' | 'Challenger 6' | 'Challenger 9' | 'Challenger 12' | 'Challenger 15' | 'Copper' | 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'World Championships';
   entryFee: number;
   prizePool: number;
   prestige: number;

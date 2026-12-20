@@ -1,28 +1,26 @@
 ---
 name: small-steps
-description: Default workflow for routine work when no specialist skill clearly matches. Use for minimal changes, low-scope implementation, small safe steps, and avoiding broad plans, refactors, schemas, migrations, or new abstractions.
+description: Use only for trivial isolated MySquashPlayer tasks too small for subagents, such as a single lookup or tiny edit.
 ---
 
 # Small Steps
 
 ## Purpose
 
-Make the smallest useful change that satisfies the user's request. This is the default repository workflow unless the user requests, or the task clearly requires, a more specific specialist skill.
+Make the smallest complete change for a trivial isolated task. This is not the default repository workflow; orchestration is the default.
+
+Small steps describe how to work, not a smaller deliverable: finish the entire authorized task. For non-trivial tasks, use the project router's orchestration workflow instead.
 
 
 ## Use When
 
-- No other local specialist skill clearly matches the task.
-- The user asks for "small steps", "minimal change", "keep it simple", "no big refactor", or similar.
-- The requested work can be fulfilled without new architecture, new schemas, broad plans, or design docs.
-- The repo is early-stage and the safest progress is a narrow edit.
-- The user wants concise status updates and low ceremony.
+- The task is a trivial isolated lookup or tiny edit that is too small for subagents.
 
 ## Do Not Use When
 
 - The user explicitly asks for brainstorming, architecture review, a design doc, or an implementation plan.
 - The task is unsafe to change without deeper diagnosis.
-- The change is inherently large and cannot be reduced to a narrow slice.
+- The task is non-trivial, even if it can be divided into small slices or the user requests a minimal change.
 
 ## Core Rules
 
@@ -91,7 +89,7 @@ Reassess and narrow unrequested scope if you are about to say:
 
 - "While I am here..."
 - "This would be a good time to refactor..."
-- "I will create a plan/doc first..."
+- "I will create an unnecessary formal plan or design doc first..." (A required task tracker is not an unnecessary formal plan.)
 - "I need to add a new schema/migration..."
 - "Let's introduce an abstraction..."
 - "This simple request should become a larger cleanup..."

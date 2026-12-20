@@ -9,6 +9,7 @@ This glossary owns agreed terminology, not mechanics. See [design.md](design.md)
 | Deterministic game rules | Identical explicit inputs and state produce identical results. |
 | Hero | The player-controlled career participant. |
 | NPC | A game-generated participant controlled by the simulation. |
+| Hometown | A player's selected or generated home city, used for local tournament interest and venue advantage. |
 | Season | A 52-week period containing a scheduled set of tournaments. |
 | Draw | The ordered tournament bracket and its entrants. |
 | Main draw | The knockout stage whose winner is the tournament champion. |

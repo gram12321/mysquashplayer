@@ -39,7 +39,8 @@ test('non-power-of-two qualifying fields produce enough places without losing en
 test('underfilled fields go directly to the main draw and invalid fields fail', () => {
   assert.deepEqual(planQualification(field(7), 16), { directEntrants: field(7), paths: [] });
   assert.throws(() => planQualification(['same', 'same'], 16));
-  assert.throws(() => planQualification(field(24), 24));
+  assert.deepEqual(planQualification(field(24), 24), { directEntrants: field(24), paths: [] });
+  assert.deepEqual(planQualification(field(48), 48), { directEntrants: field(48), paths: [] });
 });
 
 test('qualification protects and draws ranking bands across multi-round paths', () => {

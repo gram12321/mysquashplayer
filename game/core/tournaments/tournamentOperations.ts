@@ -1,13 +1,13 @@
 import type { Player } from '../players/PlayerTypes';
 import { simulateMatch } from '../matches/matchSimulation';
 import type { Match } from '../matches/MatchTypes';
-import { PLACEMENT_POINTS, TIER_POINTS_MULTIPLIER } from '../rankings/RankingConstants';
+import { TIER_PLACEMENT_POINTS } from '../rankings/RankingConstants';
 import type { Placement, RankingAward } from '../rankings/RankingTypes';
 import type { RandomStream } from '../random';
-import { WEEKS_PER_SEASON } from '../career/CareerConstants';
-import { EVENT_FORMATS, EVENT_WEEKS, FREE_EVENT_ACCESS_BALANCE, TOURNAMENT_CATALOGUE } from './TournamentConstants';
+import { DAYS_PER_WEEK, WEEKS_PER_SEASON, GAME_START_DATE } from '../career/CareerConstants';
+import { PSA_MENS_EVENTS, FREE_EVENT_ACCESS_BALANCE } from './TournamentConstants';
 import type { Tournament } from './TournamentTypes';
-import { createQualificationDraw, knockoutSeedOrder, planQualification } from './qualificationOperations';
+import { createQualificationDraw, knockoutSeedOrder, mainDrawCapacity, planQualification } from './qualificationOperations';
 import { applyMatchCondition } from '../players/playerOperations';
 
 export function hasFreeEventAccess(player: Player, tournament: Tournament): boolean {
@@ -16,7 +16,7 @@ export function hasFreeEventAccess(player: Player, tournament: Tournament): bool
 
 /** Ranking reward for winning this event, available before admission. */
 export function getTournamentChampionPoints(tournament: Tournament): number {
-  return PLACEMENT_POINTS.champion * TIER_POINTS_MULTIPLIER[tournament.tier];
+  return TIER_PLACEMENT_POINTS[tournament.tier].champion;
 }
 
 /** Close registration, rank applications and collect accepted players' fees atomically. */
@@ -24,7 +24,8 @@ export function admitTournament(tournament: Tournament, players: Player[], ranki
   if (tournament.status !== 'upcoming') throw new Error('Registration already closed.');
   const applicants = new Set(tournament.applications);
   const eligible = ranking.filter(id => applicants.has(id) && (players.find(player => player.id === id)?.balance ?? -1) >= tournament.entryFee);
-  const capacity = tournament.drawSize + tournament.qualificationCapacity;
+  const mainSize = mainDrawCapacity(tournament.drawSize);
+  const capacity = mainSize + tournament.qualificationCapacity;
   let accepted = eligible.slice(0, capacity);
   // A broke hero can always access a free event; rank still determines the other places.
   const hero = players.find(player => player.isHero);
@@ -33,7 +34,7 @@ export function admitTournament(tournament: Tournament, players: Player[], ranki
   }
   const waitlist = eligible.filter(id => !accepted.includes(id));
   if (accepted.length < 2) return { tournament: { ...tournament, status: 'cancelled', admissionRanking: [...ranking], waitlist }, players };
-  const plan = planQualification(accepted, tournament.drawSize);
+  const plan = planQualification(accepted, mainSize, 4);
   const qualificationDraw = createQualificationDraw(plan, ranking, random);
   const feesPaid = Object.fromEntries(accepted.map(id => [id, tournament.entryFee]));
   return {
@@ -88,7 +89,8 @@ export function createMainDraw(tournament: Tournament, random: RandomStream): To
     rounds[0].forEach((match, index) => { if (!!match.player1Id !== !!match.player2Id) { match.winnerId = match.player1Id ?? match.player2Id; const next = rounds[1]?.[Math.floor(index / 2)]; if (next) { if (index % 2 === 0) next.player1Id = match.winnerId; else next.player2Id = match.winnerId; } } });
     return { ...tournament, seeds: tournament.seeds.map(id => replacements.get(id) ?? id), rounds };
   }
-  const representatives = tournament.qualificationPaths.map((path, index) => tournament.admissionRanking.find(id => tournament.qualificationDraw[index]?.includes(id)) ?? path[0]).filter((id): id is string => !!id);
+  const representatives = tournament.qualificationPaths.map((path, index) => path.length === 1 ? path[0]
+    : tournament.admissionRanking.find(id => tournament.qualificationDraw[index]?.includes(id))).filter((id): id is string => !!id);
   const selected = new Set([...tournament.directEntrants, ...representatives]);
   const seeds = tournament.admissionRanking.filter(id => selected.has(id));
   if (seeds.length < 2) throw new Error('Insufficient main draw entrants.');
@@ -122,26 +124,33 @@ export function createMainDraw(tournament: Tournament, random: RandomStream): To
 }
 
 export function createSeason(season: number): Tournament[] {
-  return EVENT_WEEKS.flatMap((week, index) => [0, 1].map(variant => {
-    const format = EVENT_FORMATS[(index + variant) % EVENT_FORMATS.length];
-    const baseDay = ((season - 1) * WEEKS_PER_SEASON + week - 1) * 7;
-    const startDay = baseDay + 5;
-    const roundDays = Array.from({ length: Math.log2(format.drawSize) }, (_, round) => startDay + round * format.spacing);
+  const [baseYear, baseMonth, baseDate] = GAME_START_DATE.split('-').map(Number);
+  return PSA_MENS_EVENTS.map(([name, month, day, end, city, country, tier, drawSize, prizePool], index): Tournament => {
+    const year = baseYear + season - 1 + (month < 8 ? 1 : 0);
+    const endMonth = month + (end < day ? 1 : 0);
+    const endYear = year;
+    const startDay = Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(baseYear, baseMonth - 1, baseDate)) / 86400000) + 1;
+    const publishedEndDay = Math.floor((Date.UTC(endYear, endMonth - 1, end) - Date.UTC(baseYear, baseMonth - 1, baseDate)) / 86400000) + 1;
+    const absoluteWeek = Math.floor((startDay - 1) / DAYS_PER_WEEK) + 1;
+    const week = ((absoluteWeek - 1) % WEEKS_PER_SEASON) + 1;
+    const roundDays = Array.from({ length: Math.ceil(Math.log2(drawSize)) }, (_, round) => startDay + round);
+    const endDay = Math.max(publishedEndDay, roundDays[roundDays.length - 1]);
+    const registrationCloseDay = Math.max((season - 1) * WEEKS_PER_SEASON * DAYS_PER_WEEK + 2, startDay - 4);
     return {
-    ...TOURNAMENT_CATALOGUE[(index + variant * 5) % TOURNAMENT_CATALOGUE.length], id: `season-${season}-event-${index + 1}-${variant + 1}`,
-    season, week, absoluteWeek: (season - 1) * WEEKS_PER_SEASON + week,
-    drawSize: format.drawSize, qualificationCapacity: format.drawSize, tier: format.tier,
-    entryFee: format.entryFee, prizePool: format.prizePool, prestige: format.prestige,
-    registrationOpenDay: Math.max((season - 1) * WEEKS_PER_SEASON * 7 + 1, baseDay - 19), registrationCloseDay: baseDay + 2,
-    startDay, endDay: roundDays[roundDays.length - 1],
+    name, city, country, id: `season-${season}-event-${index + 1}`,
+    season, week, absoluteWeek,
+    drawSize, qualificationCapacity: (tier === 'Diamond' || tier === 'World Championships') && startDay - registrationCloseDay >= 4 ? (tier === 'Diamond' ? 28 : 12) : 0, tier,
+    entryFee: tier === 'Copper' || tier.startsWith('Challenger') ? 0 : tier === 'Bronze' ? 100 : tier === 'Silver' ? 200 : tier === 'Gold' ? 400 : 800, prizePool, prestige: tier === 'Diamond' || tier === 'World Championships' ? 10 : 6,
+    registrationOpenDay: Math.max((season - 1) * WEEKS_PER_SEASON * DAYS_PER_WEEK + 1, startDay - 21), registrationCloseDay,
+    startDay, endDay,
     applications: [], applicationDays: {}, directEntrants: [], qualifyingEntrants: [], waitlist: [], qualifyingRounds: [], qualificationDraw: [], qualificationPaths: [], admissionRanking: [], roundDays, feesPaid: {}, prizeAwards: {},
     status: 'upcoming', heroEntered: null, entrants: [], seeds: [], rounds: [], awards: [], championId: null,
   };
-  }));
+  }).sort((a, b) => a.startDay - b.startDay || a.id.localeCompare(b.id));
 }
 
 function awardFor(tournament: Tournament, playerId: string, placement: Placement): RankingAward {
-  return { playerId, placement, points: PLACEMENT_POINTS[placement] * TIER_POINTS_MULTIPLIER[tournament.tier], tournamentId: tournament.id, absoluteWeek: tournament.absoluteWeek };
+  return { playerId, placement, points: TIER_PLACEMENT_POINTS[tournament.tier][placement], tournamentId: tournament.id, absoluteWeek: tournament.absoluteWeek };
 }
 
 export function playRound(tournament: Tournament, players: Player[], random: RandomStream): { tournament: Tournament; players: Player[] } {

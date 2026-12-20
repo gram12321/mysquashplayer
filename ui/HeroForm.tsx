@@ -133,8 +133,8 @@ export function HeroForm({ busy, onCancel, onCreate }: {
         </Dialog>
         <Dialog visible={hometownPickerOpen} onDismiss={() => setHometownPickerOpen(false)}>
           <Dialog.Title>Choose hometown</Dialog.Title>
-          <Dialog.Content>{hometowns.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === hometown }} style={styles.countryOption} onPress={() => { setHometown(item); setHometownPickerOpen(false); }}><Text style={styles.body}>{item}</Text></Pressable>)}</Dialog.Content>
-          <Dialog.Actions><Button onPress={() => setHometownPickerOpen(false)}>Done</Button></Dialog.Actions>
+          <Dialog.Content><ScrollView style={{ maxHeight: 320 }}>{hometowns.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === hometown }} accessibilityLabel={`${item}${item === hometown ? ', selected' : ''}`} style={styles.countryOption} onPress={() => { setHometown(item); setHometownPickerOpen(false); }}><Text style={styles.body}>{item}</Text>{item === hometown && <Text style={styles.heroBadge}>Selected</Text>}</Pressable>)}</ScrollView></Dialog.Content>
+          <Dialog.Actions><Button onPress={() => setHometownPickerOpen(false)}>Cancel</Button></Dialog.Actions>
         </Dialog>
       </Portal>
     </View>

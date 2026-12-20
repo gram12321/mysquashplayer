@@ -27,12 +27,18 @@ export const COUNTRIES = [
 ] as const;
 /** Player towns; tournament venues stay a separate event catalogue. */
 export const PLAYER_HOMETOWNS: Record<(typeof COUNTRIES)[number], readonly string[]> = {
-  Australia: ['Melbourne', 'Sydney', 'Perth', 'Brisbane'], Canada: ['Toronto', 'Vancouver', 'Montreal', 'Calgary'],
-  Denmark: ['Copenhagen', 'Aarhus', 'Odense', 'Aalborg'], Egypt: ['Cairo', 'Alexandria', 'Giza'],
-  England: ['London', 'Birmingham', 'Manchester', 'Leeds'], France: ['Paris', 'Lyon', 'Marseille', 'Bordeaux'],
-  Germany: ['Berlin', 'Hamburg', 'Munich', 'Frankfurt'], India: ['Mumbai', 'Delhi', 'Chennai', 'Bengaluru'],
-  Malaysia: ['Kuala Lumpur', 'George Town', 'Johor Bahru', 'Ipoh'], 'New Zealand': ['Auckland', 'Wellington', 'Christchurch', 'Dunedin'],
-  Pakistan: ['Lahore', 'Karachi', 'Islamabad', 'Peshawar'], Spain: ['Barcelona', 'Madrid', 'Valencia', 'Seville'],
+  Australia: ['Melbourne', 'Sydney', 'Perth', 'Brisbane'],
+  Canada: ['Toronto', 'Vancouver', 'Montreal', 'Calgary'],
+  Denmark: ['Copenhagen', 'Aarhus', 'Odense', 'Aalborg'],
+  Egypt: ['Cairo', 'Alexandria', 'Giza'],
+  England: ['London', 'Birmingham', 'Manchester', 'Leeds'],
+  France: ['Paris', 'Lyon', 'Marseille', 'Bordeaux'],
+  Germany: ['Berlin', 'Hamburg', 'Munich', 'Frankfurt'],
+  India: ['Mumbai', 'Delhi', 'Chennai', 'Bengaluru'],
+  Malaysia: ['Kuala Lumpur', 'George Town', 'Johor Bahru', 'Ipoh'],
+  'New Zealand': ['Auckland', 'Wellington', 'Christchurch', 'Dunedin'],
+  Pakistan: ['Lahore', 'Karachi', 'Islamabad', 'Peshawar'],
+  Spain: ['Barcelona', 'Madrid', 'Valencia', 'Seville'],
   'United States': ['New York', 'Chicago', 'Cleveland', 'Los Angeles', 'Boston', 'Houston'],
 };
 export const NPC_FIRST_NAMES = [

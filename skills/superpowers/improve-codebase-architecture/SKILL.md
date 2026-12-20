@@ -21,7 +21,7 @@ Use this skill only for an explicit architecture/refactor review. It is not a ma
 1. Read relevant existing modules, repository instructions, and current domain documentation when present.
 2. Identify concrete friction with file references: unclear ownership, duplicate rules, UI-owned logic, persistence leakage, stale abstractions, or mobile-performance risk.
 3. Present only focused candidates with the problem, smallest change, benefits, and risk.
-4. Wait for user direction before making a broad refactor.
+4. Make a broad refactor only when it is already authorized; otherwise seek user direction before expanding the scope.
 5. Verify the affected behavior and preserve the locked mobile stack.
 
 ## Constraints

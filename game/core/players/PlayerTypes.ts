@@ -13,6 +13,7 @@ export interface HeroInput {
 }
 
 export interface Player extends HeroInput {
+  hometown: string;
   id: string;
   isHero: boolean;
   condition: PlayerCondition;

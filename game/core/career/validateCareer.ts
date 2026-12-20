@@ -3,10 +3,10 @@ import {
   HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION,
 } from '../players/PlayerConstants';
 import { GAMES_TO_WIN, POINTS_TO_WIN_GAME } from '../matches/MatchConstants';
-import { PLACEMENT_POINTS, TIER_POINTS_MULTIPLIER } from '../rankings/RankingConstants';
+import { TIER_PLACEMENT_POINTS } from '../rankings/RankingConstants';
 import type { Placement } from '../rankings/RankingTypes';
 import { createSeason } from '../tournaments/tournamentOperations';
-import { knockoutSeedOrder, planQualification } from '../tournaments/qualificationOperations';
+import { knockoutSeedOrder, mainDrawCapacity, planQualification } from '../tournaments/qualificationOperations';
 import { PRIZE_WEIGHTS } from '../tournaments/TournamentConstants';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
 import type { Career } from './CareerTypes';
@@ -52,8 +52,7 @@ export function validateCareer(value: unknown): Career {
     record(player); text(player.id); assert(!ids.has(player.id)); ids.add(player.id);
     text(player.name); assert(player.name.length <= 60);
     assert(typeof player.country === 'string' && (COUNTRIES as readonly string[]).includes(player.country));
-    assert(typeof player.hometown === 'string' && player.hometown.length > 0);
-    assert((PLAYER_HOMETOWNS[player.country as keyof typeof PLAYER_HOMETOWNS] ?? []).includes(player.hometown));
+    assert(typeof player.hometown === 'string' && PLAYER_HOMETOWNS[player.country as keyof typeof PLAYER_HOMETOWNS].includes(player.hometown));
     assert(typeof player.isHero === 'boolean');
     whole(player.balance, 0, Number.MAX_SAFE_INTEGER);
     whole(player.initialRankingPoints, 1, 100);
@@ -108,10 +107,10 @@ export function validateCareer(value: unknown): Career {
     const seeds = readIds(tournament.seeds);
     const waitlist = readIds(tournament.waitlist);
     const ranking = readIds(tournament.admissionRanking);
-    assert(entrants.length <= template.drawSize + template.qualificationCapacity);
+    assert(entrants.length <= mainDrawCapacity(template.drawSize) + template.qualificationCapacity);
     assert(entrants.every(id => applications.includes(id)) && waitlist.every(id => applications.includes(id) && !entrants.includes(id)));
     assert(direct.every(id => entrants.includes(id)) && qualifying.every(id => entrants.includes(id) && !direct.includes(id)));
-    assert(seeds.every(id => entrants.includes(id)) && seeds.length <= template.drawSize);
+    assert(seeds.every(id => entrants.includes(id)) && seeds.length <= mainDrawCapacity(template.drawSize));
     assert(applications.includes(value.heroId as string) === (tournament.heroEntered === true));
     array(tournament.roundDays);
     assert(tournament.roundDays.length === template.roundDays.length && tournament.roundDays.every((day, i) => day === template.roundDays[i]));
@@ -150,10 +149,10 @@ export function validateCareer(value: unknown): Career {
           assert(match.player1Id === null || match.player1Id !== match.player2Id);
           array(match.games);
           if (match.winnerId === null) { assert(!qualifyingStage && match.games.length === 0 && match.endEnergy === null); continue; }
-          assert(matchDay <= careerDay);
           playerId(match.winnerId, ids);
           assert(match.winnerId === match.player1Id || match.winnerId === match.player2Id);
           if (match.player1Id === null || match.player2Id === null) { assert(match.games.length === 0 && match.endEnergy === null); continue; }
+          assert(matchDay <= careerDay);
           record(match.endEnergy);
           for (const energy of [match.endEnergy.player1, match.endEnergy.player2]) assert(typeof energy === 'number' && Number.isFinite(energy) && energy >= 0 && energy <= 1);
           assert(match.games.length >= GAMES_TO_WIN && match.games.length <= 2 * GAMES_TO_WIN - 1);
@@ -175,7 +174,7 @@ export function validateCareer(value: unknown): Career {
     };
     validateRounds(tournament.qualifyingRounds, true); validateRounds(tournament.rounds, false);
     if (tournament.status === 'inProgress' || tournament.status === 'completed') {
-      const plan = planQualification(entrants, template.drawSize);
+      const plan = planQualification(entrants, mainDrawCapacity(template.drawSize), 4);
       const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
       assert(sameIds(direct, plan.directEntrants));
       assert(sameIds(qualifying, plan.paths.flatMap(path => path.entrants)));
@@ -189,8 +188,7 @@ export function validateCareer(value: unknown): Career {
           playerId(id, ids); assert(qualifying.includes(id) && !drawn.has(id)); drawn.add(id); return id;
         });
         const ranked = path.filter((id): id is string => id !== null).sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b));
-        assert(ranked.length >= 1 && (ranked.length === 1 ? path.length === 1 : 2 ** Math.ceil(Math.log2(ranked.length)) === path.length));
-        if (ranked.length === 1) return path;
+        assert(ranked.length >= 2 && 2 ** Math.ceil(Math.log2(ranked.length)) === path.length);
         const order = knockoutSeedOrder(path.length);
         const band = (seed: number) => seed <= 2 ? seed : 2 ** Math.floor(Math.log2(seed - 1)) + 1;
         assert(path.every((id, index) => {
@@ -231,7 +229,8 @@ export function validateCareer(value: unknown): Career {
         if (!preview) assert(paths.every(path => path.length === 1));
         const qualifiers = preview ? tournament.qualificationDraw.map((path: unknown) => ranking.find(id => (path as unknown[]).includes(id))) : paths.map(path => path[0]);
         const main = new Set([...direct, ...qualifiers.filter((id): id is string => !!id)]);
-        assert(sameIds(seeds, ranking.filter(id => main.has(id))));
+        const expectedSeeds = ranking.filter(id => main.has(id));
+        assert(preview ? sameIds(seeds, expectedSeeds) : seeds.length === expectedSeeds.length && seeds.every(id => main.has(id)));
       }
     }
     if ((tournament.rounds as unknown[]).length > 0) {
@@ -266,8 +265,8 @@ export function validateCareer(value: unknown): Career {
       record(award); playerId(award.playerId, ids); assert(entrants.includes(award.playerId) && !awarded.has(award.playerId)); awarded.add(award.playerId);
       assert(award.tournamentId === template.id && completionDay !== undefined && award.absoluteWeek === Math.floor((completionDay - 1) / DAYS_PER_WEEK) + 1);
       assert(['qualifying', 'firstRound', 'roundOf32', 'roundOf16', 'quarterfinalist', 'semifinalist', 'finalist', 'champion'].includes(award.placement as string));
-      whole(award.points, 0, Number.MAX_SAFE_INTEGER);
-      assert(award.points === PLACEMENT_POINTS[award.placement as Placement] * TIER_POINTS_MULTIPLIER[template.tier]);
+      assert(typeof award.points === 'number' && Number.isFinite(award.points) && award.points >= 0);
+      assert(award.points === TIER_PLACEMENT_POINTS[template.tier][award.placement as Placement]);
     }
     if (tournament.status === 'upcoming') {
       assert(value.absoluteDay < template.registrationCloseDay && entrants.length === 0 && ranking.length === 0

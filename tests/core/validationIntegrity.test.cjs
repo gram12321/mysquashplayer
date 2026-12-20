@@ -23,7 +23,7 @@ test('save rejects tournaments whose phase is impossible for the current day', (
 
 test('save rejects missing or altered entry fees', () => {
   let career = core.createCareer(hero, 21);
-  const event = career.tournaments.find(tournament => tournament.entryFee > 0);
+  const event = career.tournaments[0];
   career = core.setTournamentEntry(career, event.id, true);
   while (career.absoluteDay < event.registrationCloseDay) career = core.advanceDay(career);
   const admitted = career.tournaments.find(tournament => tournament.id === event.id);
@@ -47,7 +47,7 @@ test('completed results reject falsified placement, prize and payout records', (
   const changedEvent = misplaced.tournaments.find(tournament => tournament.id === event.id);
   const champion = changedEvent.awards.find(award => award.playerId === changedEvent.championId);
   champion.placement = 'finalist';
-  champion.points = core.PLACEMENT_POINTS.finalist * core.TIER_POINTS_MULTIPLIER[changedEvent.tier];
+  champion.points = core.TIER_PLACEMENT_POINTS[changedEvent.tier].finalist;
   rejects(misplaced);
   const wrongPrize = copy(career);
   wrongPrize.tournaments.find(tournament => tournament.id === event.id).prizeAwards[completed.championId]++;
@@ -59,8 +59,11 @@ test('completed results reject falsified placement, prize and payout records', (
 
 test('save rejects missing or forged qualifying paths', () => {
   let career = core.createCareer(hero, 21);
-  const event = career.tournaments[0];
-  career = core.setTournamentEntry(career, event.id, true);
+  const event = career.tournaments.find(tournament => tournament.tier === 'Diamond');
+  while (career.absoluteDay < event.registrationCloseDay - 1) career = core.advanceDay(career);
+  const applicants = career.players.slice(0, 70).map(player => player.id);
+  career = { ...career, tournaments: career.tournaments.map(item => item.id === event.id ? { ...item, applications: applicants,
+    applicationDays: Object.fromEntries(applicants.map(id => [id, career.absoluteDay])), heroEntered: true } : item) };
   while (career.absoluteDay < event.registrationCloseDay) career = core.advanceDay(career);
   const admitted = career.tournaments.find(tournament => tournament.id === event.id);
   assert.ok(admitted.qualificationPaths.length > 0);

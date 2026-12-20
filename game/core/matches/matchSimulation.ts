@@ -4,6 +4,11 @@ import type { RandomStream } from '../random';
 import { GAMES_TO_WIN, HOME_ADVANTAGE, HOME_TOWN_ADVANTAGE, MAX_POINT_PROBABILITY, MIN_POINT_PROBABILITY, POINTS_TO_WIN_GAME, POINT_PROBABILITY_DIVISOR } from './MatchConstants';
 import type { GameScore, Match } from './MatchTypes';
 
+interface MatchVenue {
+  country: string;
+  city: string;
+}
+
 export function getGameWins(match: Match): { player1: number; player2: number } {
   return match.games.reduce((wins, game) => ({
     player1: wins.player1 + (game.player1 > game.player2 ? 1 : 0),
@@ -11,17 +16,14 @@ export function getGameWins(match: Match): { player1: number; player2: number } 
   }), { player1: 0, player2: 0 });
 }
 
-type MatchVenue = { country: string; city: string } | string;
-
 export function pointWinProbability(player1: Player, player2: Player, venue?: MatchVenue): number {
-  const country = typeof venue === 'string' ? venue : venue?.country;
-  const city = typeof venue === 'string' ? undefined : venue?.city;
   const strength = (player: Player) => {
     const values = [player.skills.technical, player.skills.physical, player.skills.mental];
     if (values.some(value => !Number.isFinite(value) || value < 0 || value > 1)) throw new Error('Invalid player skills.');
     return values.reduce((sum, value) => sum + value, 0) / values.length
-      + getConditionStrengthAdjustment(player) + (country && player.country === country ? HOME_ADVANTAGE : 0)
-      + (city && player.hometown === city ? HOME_TOWN_ADVANTAGE : 0);
+      + getConditionStrengthAdjustment(player)
+      + (venue && player.country === venue.country ? HOME_ADVANTAGE : 0)
+      + (venue && player.country === venue.country && player.hometown === venue.city ? HOME_TOWN_ADVANTAGE : 0);
   };
   return Math.max(MIN_POINT_PROBABILITY, Math.min(MAX_POINT_PROBABILITY,
     0.5 + (strength(player1) - strength(player2)) / POINT_PROBABILITY_DIVISOR));

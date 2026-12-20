@@ -5,7 +5,7 @@ import { getRankings } from '../rankings/rankingOperations';
 import { NPC_SIGNUP_DAILY_CAP, NPC_SIGNUP_NOISE, NPC_SIGNUP_THRESHOLD, PRIZE_WEIGHTS } from '../tournaments/TournamentConstants';
 import { admitTournament, createMainDraw, createSeason, playQualificationRound, playRound } from '../tournaments/tournamentOperations';
 import { npcAttractiveness } from '../tournaments/npcRegistration';
-import { createQualificationDraw, planQualification } from '../tournaments/qualificationOperations';
+import { createQualificationDraw, mainDrawCapacity, planQualification } from '../tournaments/qualificationOperations';
 import type { Tournament } from '../tournaments/TournamentTypes';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
 import type { Career, CareerNotification } from './CareerTypes';
@@ -55,7 +55,7 @@ export function getTournamentWithdrawalError(career: Career, tournamentId: strin
   if (!tournament || !tournament.applications.includes(career.heroId)) return 'No application to withdraw.';
   if (tournament.status === 'upcoming' && career.absoluteDay < tournament.registrationCloseDay) return null;
   if (tournament.status === 'inProgress' && career.absoluteDay === tournament.registrationCloseDay
-    && tournament.qualifyingRounds.length === 0 && tournament.rounds.length === 0) return null;
+    && tournament.qualifyingRounds.length === 0) return null;
   return 'Withdrawal is closed.';
 }
 
@@ -63,7 +63,13 @@ export function setTournamentEntry(career: Career, tournamentId: string, enterHe
   if (typeof enterHero !== 'boolean') throw new Error('Choose whether to enter the tournament.');
   const tournament = career.tournaments.find(item => item.id === tournamentId);
   if (!enterHero && tournament?.status === 'inProgress' && career.absoluteDay === tournament.registrationCloseDay
-    && tournament.qualifyingRounds.length === 0 && tournament.rounds.length === 0 && tournament.applications.includes(career.heroId)) {
+    && tournament.qualifyingRounds.length === 0 && tournament.applications.includes(career.heroId)) {
+    if (!tournament.entrants.includes(career.heroId)) {
+      return { ...career, tournaments: career.tournaments.map(item => item.id === tournamentId ? { ...item, heroEntered: false,
+        applications: item.applications.filter(id => id !== career.heroId),
+        applicationDays: Object.fromEntries(Object.entries(item.applicationDays).filter(([id]) => id !== career.heroId)),
+        waitlist: item.waitlist.filter(id => id !== career.heroId) } : item) };
+    }
     let remaining = tournament.entrants.filter(id => id !== career.heroId);
     let waitlist = tournament.waitlist.filter(id => id !== career.heroId);
     const replacement = waitlist.find(id => (career.players.find(player => player.id === id)?.balance ?? -1) >= tournament.entryFee);
@@ -77,14 +83,14 @@ export function setTournamentEntry(career: Career, tournamentId: string, enterHe
       return { ...career, players: career.players.map(player => ({ ...player, balance: player.balance + (tournament.feesPaid[player.id] ?? 0) })),
         tournaments: career.tournaments.map(item => item.id === tournamentId ? { ...item, status: 'cancelled', heroEntered: false,
           applications: item.applications.filter(id => id !== career.heroId), applicationDays: Object.fromEntries(Object.entries(item.applicationDays).filter(([id]) => id !== career.heroId)), entrants: [], directEntrants: [], qualifyingEntrants: [],
-          qualificationDraw: [], qualificationPaths: [], feesPaid: {}, waitlist: [] } : item) };
+          qualificationDraw: [], qualificationPaths: [], seeds: [], rounds: [], feesPaid: {}, waitlist: [] } : item) };
     }
-    const plan = planQualification(remaining, tournament.drawSize);
+    const plan = planQualification(remaining, mainDrawCapacity(tournament.drawSize), 4);
     const random = createRandom(career.randomState);
     const qualificationDraw = createQualificationDraw(plan, tournament.admissionRanking, random);
-    const updated = { ...tournament, heroEntered: false, applications: tournament.applications.filter(id => id !== career.heroId), applicationDays: Object.fromEntries(Object.entries(tournament.applicationDays).filter(([id]) => id !== career.heroId)),
+    const updated = createMainDraw({ ...tournament, heroEntered: false, applications: tournament.applications.filter(id => id !== career.heroId), applicationDays: Object.fromEntries(Object.entries(tournament.applicationDays).filter(([id]) => id !== career.heroId)),
       entrants: remaining, directEntrants: plan.directEntrants, qualifyingEntrants: plan.paths.flatMap(path => path.entrants),
-      qualificationDraw, qualificationPaths: qualificationDraw.map(path => path.filter((id): id is string => id !== null)), feesPaid, waitlist };
+      qualificationDraw, qualificationPaths: qualificationDraw.map(path => path.filter((id): id is string => id !== null)), seeds: [], rounds: [], feesPaid, waitlist }, random);
     return { ...career, players: career.players.map(player => player.id === career.heroId
       ? { ...player, balance: player.balance + (tournament.feesPaid[player.id] ?? 0) }
       : player.id === replacement && tournament.entrants.includes(career.heroId)

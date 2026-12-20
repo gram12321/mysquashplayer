@@ -17,6 +17,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
 
 test('daily recovery applies to all players even on an ordinary non-event day', () => {
   let career = core.createCareer(hero, 21);
+  career = { ...career, tournaments: [] };
   while (career.absoluteDay < 7) career = core.advanceDay(career);
   career = { ...career, players: career.players.map(p => ({ ...p, condition: { energy: 0.55, form: 0.68, matchForm: 0.73, morale: 0.35 } })) };
   const next = core.advanceDay(career);
@@ -29,10 +30,11 @@ test('daily recovery applies to all players even on an ordinary non-event day', 
 
 test('match effects apply to winner and loser after daily recovery', () => {
   let before = core.createCareer(hero, 42);
+  before = { ...before, tournaments: [before.tournaments[0]] };
   before = core.setTournamentEntry(before, before.tournaments[0].id, true);
   while (before.absoluteDay < before.tournaments[0].startDay - 1) before = core.advanceDay(before);
   const after = core.advanceDay(before); // first round
-  for (const match of after.tournaments[0].rounds[0]) {
+  for (const match of after.tournaments[0].rounds[0].filter(match => match.games.length)) {
     const points = match.games.reduce((sum, game) => sum + game.player1 + game.player2, 0);
     for (const id of [match.player1Id, match.player2Id]) {
       const old = before.players.find(p => p.id === id);
@@ -50,16 +52,20 @@ test('match effects apply to winner and loser after daily recovery', () => {
 
 test('tournament morale compares final placement against draw seed expectation', () => {
   let career = core.createCareer(hero, 31);
+  career = { ...career, tournaments: [career.tournaments[0]] };
   career = core.setTournamentEntry(career, career.tournaments[0].id, true);
-  while (career.absoluteDay < career.tournaments[0].endDay - 1) career = core.advanceDay(career);
+  while (career.absoluteDay < career.tournaments[0].startDay) career = core.advanceDay(career);
+  const completionDay = career.tournaments[0].roundDays[career.tournaments[0].rounds.length - 1];
+  while (career.absoluteDay < completionDay - 1) career = core.advanceDay(career);
   const before = career;
   const after = core.advanceDay(before);
   const tournament = after.tournaments[0];
-  const tiers = { firstRound: 0, quarterfinalist: 1, semifinalist: 2, finalist: 3, champion: 4 };
+  const stages = tournament.rounds.length;
+  const tiers = { firstRound: 0, roundOf32: stages - 5, roundOf16: stages - 4, quarterfinalist: stages - 3, semifinalist: stages - 2, finalist: stages - 1, champion: stages };
   // Non-finalists play no match on the final day, isolating the tournament award.
   for (const award of tournament.awards.filter(a => tournament.seeds.includes(a.playerId) && !['champion', 'finalist'].includes(a.placement))) {
     const seed = tournament.seeds.indexOf(award.playerId) + 1;
-    const expected = seed === 1 ? 4 : seed === 2 ? 3 : seed <= 4 ? 2 : seed <= 8 ? 1 : 0;
+    const expected = Math.max(0, stages - Math.ceil(Math.log2(seed)));
     const previous = before.players.find(p => p.id === award.playerId).condition;
     const actual = after.players.find(p => p.id === award.playerId).condition;
     near(actual.morale, clamp(daily(previous, before.players.find(p => p.id === award.playerId).age).morale + (tiers[award.placement] - expected) * 0.03));
@@ -111,7 +117,7 @@ test('each condition changes match probability in the expected direction', () =>
   }
 });
 
-test('home advantage applies equally to either player and cancels for compatriots', () => {
+test('country and hometown advantages apply only to matching venues and cancel for matching players', () => {
   const first = core.createCareer(hero, 1).players[0];
   const second = { ...first, id: 'opponent', country: 'Egypt', hometown: 'Cairo' };
   const neutral = core.pointWinProbability(first, second);

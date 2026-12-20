@@ -4,10 +4,10 @@ import { ActivityIndicator, Button, Dialog, Icon, IconButton, Menu, Portal, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { careerStore, useCareerStore } from '../game';
-import { DAYS_PER_WEEK, WEEKS_PER_SEASON, getGameWins, type HeroInput } from '../game/core';
+import { getGameWins, type HeroInput } from '../game/core';
 import { CalendarView, HomeView, PlayerView, RankingsView, TournamentView } from './CareerViews';
 import { HeroForm } from './HeroForm';
-import { formatEuro, formatGameDate } from './formatting';
+import { formatMoney, formatGameDate } from './formatting';
 import { colors, styles } from './styles';
 
 type Screen = 'start' | 'create' | 'home' | 'calendar' | 'tournament' | 'rankings' | 'player' | 'profile' | 'inbox' | 'admin';
@@ -91,8 +91,8 @@ export function CareerApp() {
         {(detail || screen === 'create') && <IconButton icon="arrow-left" accessibilityLabel="Go back" onPress={goBack} />}
         <View style={styles.grow}>
           <Text style={shell.headerTitle}>{title}</Text>
-          {career && playing && <Text style={shell.headerMeta}>{formatGameDate(career.absoluteDay, career.week)}</Text>}
-          {career && playing && <Text style={shell.headerMeta}>Balance {formatEuro(career.players.find((item) => item.id === career.heroId)?.balance ?? 0)}</Text>}
+          {career && playing && <Text style={shell.headerMeta}>{formatGameDate(career.absoluteDay)}</Text>}
+          {career && playing && <Text style={shell.headerMeta}>Balance {formatMoney(career.players.find((item) => item.id === career.heroId)?.balance ?? 0)}</Text>}
         </View>
         {playing && screen !== 'inbox' && <View>
           <IconButton icon={unread ? 'bell-badge-outline' : 'bell-outline'} accessibilityLabel={unread ? `Updates, ${unread} unread` : 'Updates'} onPress={() => setRoutes((current) => [...current, { screen: 'inbox' }])} />
@@ -129,7 +129,7 @@ export function CareerApp() {
         <View style={styles.card}>
           <Text style={styles.eyebrow}>CAREER SAVE</Text>
           <Text style={styles.sectionTitle}>{career ? 'Career exists' : 'No saved career'}</Text>
-          {career && <Text style={styles.muted}>{formatGameDate(career.absoluteDay, career.week)}</Text>}
+          {career && <Text style={styles.muted}>{formatGameDate(career.absoluteDay)}</Text>}
           <Button mode="outlined" textColor={colors.error} disabled={busy || !career} onPress={() => setDialog('admin-reset')}>Reset game</Button>
           <Text style={styles.muted}>Permanently deletes the current local career and returns to player creation.</Text>
         </View>
@@ -143,7 +143,7 @@ export function CareerApp() {
           {career && <View style={styles.card}>
             <Text style={styles.eyebrow}>Saved career</Text>
             <Text style={styles.sectionTitle}>{career.players.find((item) => item.id === career.heroId)?.name}</Text>
-            <Text style={styles.muted}>Season {career.season} · Week {career.week}</Text>
+            <Text style={styles.muted}>{formatGameDate(career.absoluteDay)}</Text>
             <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} buttonColor={colors.accent} disabled={busy} onPress={() => setScreen('home')}>Continue career</Button>
           </View>}
           <Button mode={career ? 'outlined' : 'contained'} style={styles.button} contentStyle={styles.buttonContent} buttonColor={career ? undefined : colors.accent} disabled={busy} onPress={() => career ? setDialog('replace') : setScreen('create')}>New career</Button>
@@ -167,10 +167,9 @@ export function CareerApp() {
             const label = notification.type === 'draw' ? 'Draw ready' : notification.type === 'missedEntry' ? 'Entry missed' : notification.type === 'heroMatch' ? `${heroWon ? 'Match won' : 'Match lost'} - ${score}`
               : notification.type === 'admitted' ? 'Application accepted' : notification.type === 'rejected' ? 'Application unsuccessful' : notification.type === 'waitlisted' ? 'Placed on waitlist'
                 : notification.type === 'fee' ? 'Entry fee charged'
-                  : notification.type === 'prize' ? `Prize money - ${formatEuro(event?.prizeAwards[career.heroId] ?? 0)}`
+                  : notification.type === 'prize' ? `Prize money - ${formatMoney(event?.prizeAwards[career.heroId] ?? 0)}`
                     : notification.type === 'cancelled' ? 'Tournament cancelled' : 'Tournament complete';
             const day = notification.absoluteDay - 1;
-            const daysPerSeason = DAYS_PER_WEEK * WEEKS_PER_SEASON;
             return <Pressable key={notification.id} accessibilityRole="button" accessibilityLabel={`${label}, ${event?.name ?? 'tournament'}${notification.read ? '' : ', unread'}`} style={[styles.card, !notification.read && shell.unreadCard]} disabled={busy} onPress={() => {
               void (async () => {
                 if (!notification.read) await store.markNotificationRead(notification.id);
@@ -179,7 +178,7 @@ export function CareerApp() {
             }}>
               <View style={styles.between}><Text style={styles.value}>{label}</Text>{!notification.read && <Text style={styles.eyebrow}>NEW</Text>}</View>
               <Text style={styles.body}>{event?.name ?? 'Tournament'}</Text>
-              <Text style={styles.muted}>{formatGameDate(notification.absoluteDay, Math.floor((day % daysPerSeason) / DAYS_PER_WEEK) + 1)}</Text>
+              <Text style={styles.muted}>{formatGameDate(notification.absoluteDay)}</Text>
             </Pressable>;
           })}
         </View>}

@@ -25,6 +25,8 @@ Good candidates:
 
 ## Do Not Use
 
+These conditions limit concurrent implementation, not the router's requirement to delegate a non-trivial task. When implementation cannot be split, assign a bounded read-only investigation or independent review.
+
 - Requirements, interfaces, terminology, or architecture are still being decided.
 - Tasks edit the same files, database schema, router, shared types, or package configuration.
 - One task's result determines another task's implementation.

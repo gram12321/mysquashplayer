@@ -7,12 +7,12 @@ require.extensions['.ts'] = (module, filename) => {
   const result = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   module._compile(result.outputText, filename);
 };
-const { npcAttractiveness, expectedNpcSignups } = require('../../game/core/tournaments/npcRegistration.ts');
+const { expectedNpcSignups, npcAttractiveness } = require('../../game/core/tournaments/npcRegistration.ts');
 
 test('NPC event attractiveness reflects rank, prize, fee, country, prestige and condition', () => {
   const ids = Array.from({ length: 100 }, (_, i) => `p${i + 1}`);
   const player = { id: 'p80', country: 'Denmark', hometown: 'Copenhagen', balance: 1000, condition: { energy: 0.6, form: 0.6, matchForm: 0.6, morale: 0.6 } };
-  const event = { tier: 'Challenger', country: 'Egypt', city: 'Cairo', entryFee: 100, prizePool: 5000, prestige: 3, applications: [] };
+  const event = { tier: 'Challenger 6', country: 'Egypt', city: 'Cairo', entryFee: 100, prizePool: 6000, prestige: 3, applications: [] };
   const score = (p, rank, t) => npcAttractiveness(p, rank, ids, t);
   const baseline = score(player, 80, event);
   assert.ok(score(player, 100, event) > score(player, 1, event), 'rank fit');
@@ -25,10 +25,18 @@ test('NPC event attractiveness reflects rank, prize, fee, country, prestige and 
   assert.ok(score({ ...player, condition: { energy: 1, form: 1, matchForm: 1, morale: 1 } }, 80, event) > baseline, 'condition');
 });
 
-test('signup outlook excludes applicants and ranks NPCs into reference-sized groups', () => {
-  const players = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, isHero: false, country: 'Denmark', hometown: 'Copenhagen', balance: 5000, condition: { energy: 1, form: 0.5, matchForm: 0.7, morale: 0.5 } }));
-  const ranked = players.map(player => player.id);
-  const groups = expectedNpcSignups(players, ranked, { tier: 'Bronze', country: 'Denmark', city: 'Copenhagen', entryFee: 100, prizePool: 10000, prestige: 5, applications: ['p0'] });
+test('signup outlook ranks non-applicants into four deterministic groups', () => {
+  const players = Array.from({ length: 52 }, (_, i) => ({
+    id: `p${String(i).padStart(2, '0')}`, isHero: i === 0, country: 'Egypt', balance: 1000,
+    hometown: 'Copenhagen', condition: { energy: 0.6, form: 0.6, matchForm: 0.6, morale: 0.6 },
+  }));
+  const ids = players.map(player => player.id);
+  const event = { tier: 'Challenger 6', country: 'Egypt', city: 'Cairo', entryFee: 0, prizePool: 6000, prestige: 3, applications: ['p01'] };
+  const groups = expectedNpcSignups(players, ids, event);
   assert.deepEqual(groups.map(group => group.length), [5, 10, 10, 20]);
-  assert.ok(groups.flat().every(({ player }) => player.id !== 'p0'));
+  const candidates = groups.flat();
+  assert.equal(new Set(candidates.map(candidate => candidate.player.id)).size, 45);
+  assert.ok(candidates.every(candidate => candidate.player.id !== 'p00' && candidate.player.id !== 'p01'));
+  assert.ok(candidates.every((candidate, i) => i === 0 || candidates[i - 1].attractiveness >= candidate.attractiveness));
+  assert.deepEqual(expectedNpcSignups(players, ids, event), groups);
 });

@@ -16,12 +16,16 @@ export interface QualificationPlan {
  * Each path produces exactly one qualifier. Paths are seeded in serpentine
  * order so the highest ranked qualifying players head different paths.
  */
-export function planQualification(rankedApplicants: readonly string[], mainSize: number): QualificationPlan {
-  if (![8, 16, 32, 64].includes(mainSize) || new Set(rankedApplicants).size !== rankedApplicants.length) {
+export function mainDrawCapacity(drawSize: number): number {
+  return drawSize === 32 ? 24 : drawSize === 64 ? 48 : drawSize;
+}
+
+export function planQualification(rankedApplicants: readonly string[], mainSize: number, maxQualifierPlaces = mainSize / 2): QualificationPlan {
+  if (![8, 16, 24, 32, 48, 64].includes(mainSize) || new Set(rankedApplicants).size !== rankedApplicants.length) {
     throw new Error('Invalid tournament field.');
   }
   if (rankedApplicants.length <= mainSize) return { directEntrants: [...rankedApplicants], paths: [] };
-  const qualifierPlaces = Math.min(mainSize / 2, rankedApplicants.length - mainSize);
+  const qualifierPlaces = Math.min(maxQualifierPlaces, rankedApplicants.length - mainSize);
   const directCount = mainSize - qualifierPlaces;
   const qualifying = rankedApplicants.slice(directCount);
   const paths: QualificationPath[] = Array.from({ length: qualifierPlaces }, () => ({ entrants: [], bracketSize: 0 }));

@@ -5,7 +5,7 @@ description: Use when an approved MySquashPlayer goal needs a written multi-step
 
 # Writing Plans
 
-Write a concrete plan only when the work is large, risky, cross-cutting, or the user explicitly requests one. Routine work uses the router's small-steps workflow instead.
+Write a concrete implementation plan only when the work is large, risky, cross-cutting, or the user explicitly requests one. Non-trivial work still uses the router's orchestration workflow and task tracker even when a formal implementation plan is unnecessary; only trivial isolated work uses small-steps.
 
 ## Before Writing
 

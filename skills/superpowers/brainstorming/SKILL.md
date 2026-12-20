@@ -24,7 +24,7 @@ Explore a product decision with the user before implementation. This is an expli
 3. Ask only the questions that cannot be answered from the repository. Ask one at a time when a choice materially changes the outcome.
 4. Present the smallest useful set of options with player impact, implementation impact, and a recommendation.
 5. Record durable approved decisions in the current design authority when requested or appropriate; record mechanics, formulas, state transitions, and saves in their owning documents.
-6. Do not implement, commit, create plans, use browser mockups, or dispatch agents unless the user separately asks for that work.
+6. Do not implement, commit, create implementation plans, or use browser mockups unless the user asks for that work. Follow the project router's subagent and task-tracker requirements during non-trivial design work; delegation does not itself authorize implementation.
 
 ## Design Checks
 

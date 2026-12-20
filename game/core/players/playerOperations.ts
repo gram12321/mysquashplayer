@@ -66,7 +66,8 @@ export function validateHeroInput(input: HeroInput): void {
     throw new Error('Enter a name between 1 and 60 characters.');
   }
   if (!(COUNTRIES as readonly string[]).includes(input.country)) throw new Error('Choose a country.');
-  if (!(PLAYER_HOMETOWNS[input.country as keyof typeof PLAYER_HOMETOWNS] ?? []).includes(input.hometown)) throw new Error('Choose a hometown in your country.');
+  const towns = PLAYER_HOMETOWNS[input.country as keyof typeof PLAYER_HOMETOWNS];
+  if (!towns?.includes(input.hometown)) throw new Error('Choose a hometown in your country.');
   if (!Number.isInteger(input.age) || input.age < HERO_AGE_MIN || input.age > HERO_AGE_MAX) {
     throw new Error(`Age must be between ${HERO_AGE_MIN} and ${HERO_AGE_MAX}.`);
   }
@@ -80,7 +81,8 @@ export function validateHeroInput(input: HeroInput): void {
 export function createPlayers(input: HeroInput, seed: number): { players: Player[]; randomState: number } {
   validateHeroInput(input);
   const random = createRandom(seed);
-  const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country, hometown: input.hometown, age: input.age,
+  const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country,
+    hometown: input.hometown, age: input.age,
     skills: { ...input.skills }, condition: initialCondition(), isHero: true, balance: STARTING_BALANCE,
     initialRankingPoints: randomInteger(random, 1, 100) }];
   for (let index = 0; index < NPC_COUNT; index++) {
@@ -97,6 +99,7 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
     });
     const npc = players[players.length - 1];
     const towns = PLAYER_HOMETOWNS[npc.country as keyof typeof PLAYER_HOMETOWNS];
+    // Derive hometown without consuming random values and perturbing later game outcomes.
     npc.hometown = towns[(random.getState() + index) % towns.length];
   }
   return { players, randomState: random.getState() };

@@ -48,7 +48,7 @@ test('completed point histories survive storage and resume', async () => {
   let career = createCareer(hero, 1);
   career = setTournamentEntry(career, career.tournaments[0].id, true);
   while (career.absoluteDay < career.tournaments[0].startDay) career = advanceDay(career);
-  assert.ok(career.tournaments[0].rounds[0][0].games[0].points.length > 0);
+  assert.ok(career.tournaments[0].rounds[0].find(match => match.games.length).games[0].points.length > 0);
   await careerStorage.save(career);
   assert.deepEqual(await careerStorage.load(), career);
 });
