@@ -1,5 +1,5 @@
 import {
-  COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
+  COUNTRIES, PLAYER_HOMETOWNS, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
   HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION,
 } from '../players/PlayerConstants';
 import { GAMES_TO_WIN, POINTS_TO_WIN_GAME } from '../matches/MatchConstants';
@@ -52,6 +52,8 @@ export function validateCareer(value: unknown): Career {
     record(player); text(player.id); assert(!ids.has(player.id)); ids.add(player.id);
     text(player.name); assert(player.name.length <= 60);
     assert(typeof player.country === 'string' && (COUNTRIES as readonly string[]).includes(player.country));
+    assert(typeof player.hometown === 'string' && player.hometown.length > 0);
+    assert((PLAYER_HOMETOWNS[player.country as keyof typeof PLAYER_HOMETOWNS] ?? []).includes(player.hometown));
     assert(typeof player.isHero === 'boolean');
     whole(player.balance, 0, Number.MAX_SAFE_INTEGER);
     whole(player.initialRankingPoints, 1, 100);
@@ -61,7 +63,7 @@ export function validateCareer(value: unknown): Career {
     whole(player.age, ageMin + value.season - 1, ageMax + value.season - 1);
     record(player.skills);
     record(player.condition);
-    for (const value of [player.condition.energy, player.condition.matchForm, player.condition.morale]) {
+    for (const value of [player.condition.energy, player.condition.form, player.condition.matchForm, player.condition.morale]) {
       assert(typeof value === 'number' && Number.isFinite(value) && value >= CONDITION.min && value <= CONDITION.max);
     }
     const skillMin = player.isHero ? HERO_SKILL_MIN : NPC_SKILL_MIN;
@@ -187,7 +189,8 @@ export function validateCareer(value: unknown): Career {
           playerId(id, ids); assert(qualifying.includes(id) && !drawn.has(id)); drawn.add(id); return id;
         });
         const ranked = path.filter((id): id is string => id !== null).sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b));
-        assert(ranked.length >= 2 && 2 ** Math.ceil(Math.log2(ranked.length)) === path.length);
+        assert(ranked.length >= 1 && (ranked.length === 1 ? path.length === 1 : 2 ** Math.ceil(Math.log2(ranked.length)) === path.length));
+        if (ranked.length === 1) return path;
         const order = knockoutSeedOrder(path.length);
         const band = (seed: number) => seed <= 2 ? seed : 2 ** Math.floor(Math.log2(seed - 1)) + 1;
         assert(path.every((id, index) => {

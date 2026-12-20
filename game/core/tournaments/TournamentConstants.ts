@@ -7,7 +7,7 @@ export const NPC_SIGNUP_MODEL = {
   tierCenters: { Gold: 0.7, Silver: 0.55, Bronze: 0.4 },
   tierWidths: { Gold: 0.15, Silver: 0.15, Bronze: 0.2 },
   prizeScale: { Platinum: 300000, Gold: 180000, Silver: 100000, Bronze: 60000, Challenger: 20000 },
-  feeCashFraction: 0.2, prestigeBaseWeight: 0.7, prestigeRankWeight: 0.3, prestigeMaximum: 10, entrantLimit: 8,
+  feeCashFraction: 0.2, prestigeBaseWeight: 0.7, prestigeRankWeight: 0.3, prestigeMaximum: 10, entrantLimit: 8, hometownBonus: 0.1,
 } as const;
 /** Reserve a free-event place for the hero when paid events are unaffordable. */
 export const FREE_EVENT_ACCESS_BALANCE = 100;

@@ -27,6 +27,25 @@ Put newest entries immediately below these instructions, in reverse chronologica
 ```
 
 
+## Version unversioned - Hometowns, signup outlook and player form
+**Date:** 2026-12-20 | **Commit(s):** Merge source `agents/agreed-you-may-implement-this-entire-slice-now` (84a6cf6) | **Stats:** +145 / -161 (source changes; version-log update excluded)
+
+### Summary
+- Added player hometown selection and deterministic NPC hometown assignment, with hometown-based signup interest and match advantage.
+- Added grouped expected-NPC signup outlook and a long-term form condition that changes through recovery and match results.
+
+### Changes
+- `game/core/players/PlayerConstants.ts`, `PlayerTypes.ts`, `playerOperations.ts`, `game/core/career/validateCareer.ts` - hometown data and validation, deterministic assignment, and the long-term form state.
+- `game/core/tournaments/npcRegistration.ts`, `TournamentConstants.ts`, `game/core/matches/matchSimulation.ts`, `MatchConstants.ts` - expected signup groups, hometown signup bonus, and venue-city match advantage.
+- `ui/HeroForm.tsx`, `ui/CareerViews.tsx`, `ui/statPresentation.ts` - hometown selection, signup outlook, and form presentation.
+- `tests/core/*.test.cjs`, `tests/runtime/careerState.test.cjs`, `careerStorage.test.cjs` - updated fixtures and focused coverage for the new player and signup behavior.
+- `docs/WorkingDocs/design.md`, `gameflow.md`, `plans/unfinished migration.md` - documented the new behavior and current product direction.
+- **REMOVED:** `docs/WorkingDocs/plans/tournament-implementation-process.md` and `docs/WorkingDocs/research/documentation-and-tools.md` - superseded working-process history and empty research placeholder.
+
+### Notes
+- Saves lacking the required hometown or form fields are rejected under the current-save-shape policy; no migration is introduced.
+- Source patch statistics exclude this version-log update.
+
 ## Version unversioned - Merge permanent navigation
 **Date:** 2026-12-12 | **Commit(s):** Merge source main (a726d73) | **Stats:** +33 / -2 in source commit
 

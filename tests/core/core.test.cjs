@@ -8,7 +8,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(result.outputText, filename);
 };
 const core = require('../../game/core/index.ts');
-const hero = { name: 'Test Hero', country: 'Denmark', age: 20,
+const hero = { name: 'Test Hero', country: 'Denmark', hometown: 'Copenhagen', age: 20,
   skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 const validate = career => core.validateCareer(JSON.parse(JSON.stringify(career)));
 
@@ -142,9 +142,9 @@ test('read state is durable and incompatible schedules, notices and old saves ar
 });
 
 test('seeded match balance at gaps 0, 10 and 20', () => {
-  const player = (id, skill) => ({ id, name: id, country: 'Denmark', age: 25, isHero: false,
+  const player = (id, skill) => ({ id, name: id, country: 'Denmark', hometown: 'Copenhagen', age: 25, isHero: false,
     skills: { technical: skill, physical: skill, mental: skill },
-    condition: { energy: 1, matchForm: 0.7, morale: 0.5 } });
+    condition: { energy: 1, form: 0.5, matchForm: 0.7, morale: 0.5 } });
   const count = 3000;
   const random = core.createRandom(43821);
   const rates = [0, 10, 20].map(gap => {

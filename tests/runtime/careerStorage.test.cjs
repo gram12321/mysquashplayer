@@ -33,7 +33,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { careerStorage } = require('../../game/persistence/careerStorage.ts');
 const { createCareer, advanceDay, setTournamentEntry } = require('../../game/core/index.ts');
-const hero = { name: 'Test Player', country: 'Denmark', age: 25,
+const hero = { name: 'Test Player', country: 'Denmark', hometown: 'Copenhagen', age: 25,
   skills: { technical: 0.5, physical: 0.5, mental: 0.5 } };
 
 test('save validates and round-trips the current career shape', async () => {

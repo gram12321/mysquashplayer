@@ -64,6 +64,7 @@ export function createQualificationDraw(plan: QualificationPlan, ranking: readon
   }
   return paths.map(path => {
     path.sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b));
+    if (path.length === 1) return path;
     const order = knockoutSeedOrder(2 ** Math.ceil(Math.log2(path.length)));
     for (let boundary = 2; boundary < path.length; boundary *= 2) {
       const positions = order.map((seed, index) => ({ seed, index }))

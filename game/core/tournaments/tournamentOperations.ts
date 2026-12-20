@@ -59,7 +59,7 @@ export function playQualificationRound(tournament: Tournament, players: Player[]
       matchNumber++;
       const player1 = updated.get(id1); const player2 = updated.get(id2);
       if (!player1 || !player2) throw new Error('Unknown qualifying player.');
-      const result = simulateMatch(player1, player2, random, tournament.country);
+      const result = simulateMatch(player1, player2, random, tournament);
       updated.set(id1, applyMatchCondition(result.player1, result.winnerId === id1));
       updated.set(id2, applyMatchCondition(result.player2, result.winnerId === id2));
       matches.push({ id: `${tournament.id}-q${tournament.qualifyingRounds.length + 1}-p${pathIndex + 1}-m${matchNumber}`,
@@ -160,7 +160,7 @@ export function playRound(tournament: Tournament, players: Player[], random: Ran
     const player1 = players.find(player => player.id === match.player1Id);
     const player2 = players.find(player => player.id === match.player2Id);
     if (!player1 || !player2) throw new Error('Tournament references an unknown player.');
-    const result = simulateMatch(player1, player2, random, tournament.country);
+    const result = simulateMatch(player1, player2, random, tournament);
     updatedPlayers.set(player1.id, applyMatchCondition(result.player1, result.winnerId === player1.id));
     updatedPlayers.set(player2.id, applyMatchCondition(result.player2, result.winnerId === player2.id));
     match.winnerId = result.winnerId;

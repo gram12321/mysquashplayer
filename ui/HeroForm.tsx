@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text, TextInput } from 'react-native-paper';
 
-import { COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN, HERO_SKILL_TOTAL, getRemainingSkillPoints, type HeroInput } from '../game/core';
+import { COUNTRIES, PLAYER_HOMETOWNS, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN, HERO_SKILL_TOTAL, getRemainingSkillPoints, type HeroInput } from '../game/core';
 import { colors, styles } from './styles';
 
 type Skill = keyof HeroInput['skills'];
@@ -20,9 +20,12 @@ export function HeroForm({ busy, onCancel, onCreate }: {
   const [name, setName] = useState('');
   const [age, setAge] = useState('18');
   const [country, setCountry] = useState<string>(COUNTRIES[0]);
+  const [hometown, setHometown] = useState<string>(PLAYER_HOMETOWNS[COUNTRIES[0]][0]);
   const [skills, setSkills] = useState<HeroInput['skills']>({ technical: 0.5, physical: 0.5, mental: 0.5 });
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
+  const [hometownPickerOpen, setHometownPickerOpen] = useState(false);
+  const hometowns = PLAYER_HOMETOWNS[country as keyof typeof PLAYER_HOMETOWNS];
   const [trackWidths, setTrackWidths] = useState<Partial<Record<Skill, number>>>({});
   const remaining = Math.round(getRemainingSkillPoints(skills) * 100);
   const matchingCountries = COUNTRIES.filter((item) => item.toLowerCase().includes(countrySearch.trim().toLowerCase()));
@@ -56,6 +59,9 @@ export function HeroForm({ busy, onCancel, onCreate }: {
         <Text style={styles.muted}>Starting age: {HERO_AGE_MIN}–{HERO_AGE_MAX}.</Text>
         <Button mode="outlined" icon="chevron-down" contentStyle={styles.buttonContent} disabled={busy} onPress={() => { setCountrySearch(''); setCountryPickerOpen(true); }} accessibilityLabel={`Country: ${country}. Change country`}>
           {country}
+        </Button>
+        <Button mode="outlined" icon="chevron-down" contentStyle={styles.buttonContent} disabled={busy} onPress={() => setHometownPickerOpen(true)} accessibilityLabel={`Hometown: ${hometown}. Change hometown`}>
+          {hometown}
         </Button>
       </View>
       <View style={styles.card}>
@@ -106,7 +112,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
           </View>
         ))}
       </View>
-      <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} buttonColor={colors.accent} loading={busy} disabled={busy} onPress={() => onCreate({ name, country, age: Number(age), skills })}>Create career</Button>
+      <Button mode="contained" style={styles.button} contentStyle={styles.buttonContent} buttonColor={colors.accent} loading={busy} disabled={busy} onPress={() => onCreate({ name, country, hometown, age: Number(age), skills })}>Create career</Button>
       <Button disabled={busy} onPress={onCancel}>Back</Button>
       <Portal>
         <Dialog visible={countryPickerOpen} onDismiss={() => setCountryPickerOpen(false)}>
@@ -115,7 +121,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
             <TextInput mode="outlined" label="Search countries" value={countrySearch} onChangeText={setCountrySearch} autoCapitalize="none" />
             <ScrollView style={{ maxHeight: 320 }} keyboardShouldPersistTaps="handled">
               {matchingCountries.map((item) => (
-                <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === country }} accessibilityLabel={`${item}${item === country ? ', selected' : ''}`} style={styles.countryOption} onPress={() => { setCountry(item); setCountryPickerOpen(false); }}>
+                <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === country }} accessibilityLabel={`${item}${item === country ? ', selected' : ''}`} style={styles.countryOption} onPress={() => { setCountry(item); setHometown(PLAYER_HOMETOWNS[item][0]); setCountryPickerOpen(false); }}>
                   <Text style={styles.body}>{item}</Text>
                   {item === country && <Text style={styles.heroBadge}>Selected</Text>}
                 </Pressable>
@@ -124,6 +130,11 @@ export function HeroForm({ busy, onCancel, onCreate }: {
             </ScrollView>
           </Dialog.Content>
           <Dialog.Actions><Button onPress={() => setCountryPickerOpen(false)}>Cancel</Button></Dialog.Actions>
+        </Dialog>
+        <Dialog visible={hometownPickerOpen} onDismiss={() => setHometownPickerOpen(false)}>
+          <Dialog.Title>Choose hometown</Dialog.Title>
+          <Dialog.Content>{hometowns.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === hometown }} style={styles.countryOption} onPress={() => { setHometown(item); setHometownPickerOpen(false); }}><Text style={styles.body}>{item}</Text></Pressable>)}</Dialog.Content>
+          <Dialog.Actions><Button onPress={() => setHometownPickerOpen(false)}>Done</Button></Dialog.Actions>
         </Dialog>
       </Portal>
     </View>

@@ -2,28 +2,30 @@ import { createRandom, randomInteger } from '../random';
 import {
   COUNTRIES, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN,
   HERO_SKILL_TOTAL, NPC_AGE_MAX, NPC_AGE_MIN, NPC_COUNT, NPC_FIRST_NAMES,
-  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION, STARTING_BALANCE, NPC_BALANCE_MIN, NPC_BALANCE_MAX,
+  NPC_LAST_NAMES, NPC_SKILL_MAX, NPC_SKILL_MIN, CONDITION, STARTING_BALANCE, NPC_BALANCE_MIN, NPC_BALANCE_MAX, PLAYER_HOMETOWNS,
 } from './PlayerConstants';
 import type { HeroInput, Player, Skills } from './PlayerTypes';
 import type { Placement } from '../rankings/RankingTypes';
 
 const clampCondition = (value: number) => Math.max(CONDITION.min, Math.min(CONDITION.max, value));
-const initialCondition = () => ({ energy: CONDITION.initialEnergy, matchForm: CONDITION.initialMatchForm, morale: CONDITION.neutralMorale });
+const initialCondition = () => ({ energy: CONDITION.initialEnergy, form: CONDITION.neutralForm, matchForm: CONDITION.initialMatchForm, morale: CONDITION.neutralMorale });
 
 export function getConditionStrengthAdjustment(player: Player): number {
-  const { energy, matchForm, morale } = player.condition;
-  if ([energy, matchForm, morale].some(value => !Number.isFinite(value) || value < CONDITION.min || value > CONDITION.max)) throw new Error('Invalid player condition.');
+  const { energy, form, matchForm, morale } = player.condition;
+  if ([energy, form, matchForm, morale].some(value => !Number.isFinite(value) || value < CONDITION.min || value > CONDITION.max)) throw new Error('Invalid player condition.');
   return (energy - CONDITION.initialEnergy) * CONDITION.energyStrengthWeight
+    + (form - CONDITION.neutralForm) * CONDITION.formStrengthWeight
     + (matchForm - CONDITION.initialMatchForm) * CONDITION.matchFormStrengthWeight
     + (morale - CONDITION.neutralMorale) * CONDITION.moraleStrengthWeight;
 }
 
 export function recoverPlayerForDay(player: Player): Player {
-  const { energy, matchForm, morale } = player.condition;
+  const { energy, form, matchForm, morale } = player.condition;
   const difference = CONDITION.neutralMorale - morale;
   return { ...player, condition: {
     energy: clampCondition(energy + CONDITION.dailyEnergyRecovery * Math.max(CONDITION.minimumRecoveryMultiplier,
       1 - Math.max(0, player.age - CONDITION.recoveryAgeBaseline) * CONDITION.recoveryAgePenalty)),
+    form: form + Math.sign(CONDITION.neutralForm - form) * Math.min(Math.abs(CONDITION.neutralForm - form), CONDITION.dailyFormRecovery),
     matchForm: clampCondition(matchForm - CONDITION.dailyMatchFormDecay),
     morale: clampCondition(morale + Math.sign(difference) * Math.min(Math.abs(difference), CONDITION.dailyMoraleRecovery)),
   } };
@@ -39,6 +41,7 @@ export function fatiguePlayerForPoint(player: Player): Player {
 export function applyMatchCondition(player: Player, won: boolean): Player {
   return { ...player, condition: {
     energy: player.condition.energy,
+    form: clampCondition(player.condition.form + (won ? CONDITION.matchFormResultChange : -CONDITION.matchFormResultChange)),
     matchForm: clampCondition(player.condition.matchForm + CONDITION.matchFormGain),
     morale: clampCondition(player.condition.morale + (won ? CONDITION.matchMoraleChange : -CONDITION.matchMoraleChange)),
   } };
@@ -63,6 +66,7 @@ export function validateHeroInput(input: HeroInput): void {
     throw new Error('Enter a name between 1 and 60 characters.');
   }
   if (!(COUNTRIES as readonly string[]).includes(input.country)) throw new Error('Choose a country.');
+  if (!(PLAYER_HOMETOWNS[input.country as keyof typeof PLAYER_HOMETOWNS] ?? []).includes(input.hometown)) throw new Error('Choose a hometown in your country.');
   if (!Number.isInteger(input.age) || input.age < HERO_AGE_MIN || input.age > HERO_AGE_MAX) {
     throw new Error(`Age must be between ${HERO_AGE_MIN} and ${HERO_AGE_MAX}.`);
   }
@@ -76,14 +80,14 @@ export function validateHeroInput(input: HeroInput): void {
 export function createPlayers(input: HeroInput, seed: number): { players: Player[]; randomState: number } {
   validateHeroInput(input);
   const random = createRandom(seed);
-  const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country, age: input.age,
+  const players: Player[] = [{ id: 'hero', name: input.name.trim(), country: input.country, hometown: input.hometown, age: input.age,
     skills: { ...input.skills }, condition: initialCondition(), isHero: true, balance: STARTING_BALANCE,
     initialRankingPoints: randomInteger(random, 1, 100) }];
   for (let index = 0; index < NPC_COUNT; index++) {
     const pick = <T>(items: readonly T[]): T => items[randomInteger(random, 0, items.length - 1)];
     players.push({
       id: `npc-${index + 1}`, name: `${pick(NPC_FIRST_NAMES)} ${pick(NPC_LAST_NAMES)}`,
-      country: pick(COUNTRIES), age: randomInteger(random, NPC_AGE_MIN, NPC_AGE_MAX),
+      country: pick(COUNTRIES), hometown: '', age: randomInteger(random, NPC_AGE_MIN, NPC_AGE_MAX),
       skills: {
         technical: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
         physical: randomInteger(random, NPC_SKILL_MIN * 100, NPC_SKILL_MAX * 100) / 100,
@@ -91,6 +95,9 @@ export function createPlayers(input: HeroInput, seed: number): { players: Player
       }, condition: initialCondition(), isHero: false,
       balance: randomInteger(random, NPC_BALANCE_MIN, NPC_BALANCE_MAX), initialRankingPoints: randomInteger(random, 1, 100),
     });
+    const npc = players[players.length - 1];
+    const towns = PLAYER_HOMETOWNS[npc.country as keyof typeof PLAYER_HOMETOWNS];
+    npc.hometown = towns[(random.getState() + index) % towns.length];
   }
   return { players, randomState: random.getState() };
 }

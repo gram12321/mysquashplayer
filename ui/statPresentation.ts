@@ -6,6 +6,7 @@ const statColors = [
 
 const conditionLabels = {
   energy: ['Exhausted', 'Drained', 'Very tired', 'Tired', 'Low energy', 'Rested', 'Energized', 'Fresh', 'Very fresh', 'Fully energized'],
+  form: ['Deep slump', 'Poor form', 'Struggling', 'Below average', 'Steady', 'Promising', 'Good form', 'Strong form', 'Excellent form', 'Peak form'],
   matchForm: ['Out of Shape', 'Rusty', 'Warming Up', 'Getting There', 'Match Ready', 'In Form', 'Consistent Performer', 'Top Form', 'Peaking', 'Unstoppable'],
   morale: ['Desolate', 'Crushed', 'Disheartened', 'Discouraged', 'Uncertain', 'Neutral', 'Optimistic', 'Confident', 'Inspired', 'Ecstatic'],
 } as const;
