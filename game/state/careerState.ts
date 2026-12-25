@@ -4,6 +4,7 @@ import {
   advanceDay,
   createCareer,
   markAllNotificationsRead,
+  playFriendlyMatch,
   markNotificationRead,
   setTournamentEntry,
   type Career,
@@ -19,6 +20,7 @@ export interface CareerStore {
   initialize(): Promise<void>;
   newCareer(input: HeroInput): Promise<void>;
   setTournamentEntry(tournamentId: string, enterHero: boolean): Promise<void>;
+  playFriendlyMatch(opponentId: string): Promise<void>;
   advanceDay(): Promise<void>;
   markNotificationRead(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
@@ -83,6 +85,7 @@ export function makeCareerStore(
         }
       },
       setTournamentEntry: (tournamentId, enterHero) => runChange((career) => setTournamentEntry(career, tournamentId, enterHero)),
+      playFriendlyMatch: (opponentId) => runChange((career) => playFriendlyMatch(career, opponentId)),
       advanceDay: () => runChange(advanceDay),
       markNotificationRead: (id) => runChange((career) => markNotificationRead(career, id)),
       markAllNotificationsRead: () => runChange(markAllNotificationsRead),

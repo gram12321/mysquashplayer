@@ -66,6 +66,25 @@ test('failed save preserves displayed and saved day, results, notices and RNG; r
   assert.deepEqual(storage.saved, store.getState().career);
 });
 
+test('friendly match saves the selected opponent fatigue and advanced random state', async () => {
+  const storage = memoryStorage();
+  const store = makeCareerStore(storage, () => 12345);
+  await store.getState().initialize();
+  await store.getState().newCareer(hero);
+  const before = store.getState().career;
+  const opponent = before.players.find(player => !player.isHero);
+  await store.getState().playFriendlyMatch(opponent.id);
+  const after = store.getState().career;
+  assert.notEqual(after.randomState, before.randomState);
+  assert.equal(after.friendlyMatches.length, 1);
+  assert.equal(after.friendlyMatches[0].winnerId === 'hero' || after.friendlyMatches[0].winnerId === opponent.id, true);
+  assert.equal(after.friendlyMatches[0].player1Id, 'hero');
+  assert.equal(after.friendlyMatches[0].player2Id, opponent.id);
+  assert.ok(after.players.find(player => player.id === 'hero').condition.energy < before.players.find(player => player.id === 'hero').condition.energy);
+  assert.ok(after.players.find(player => player.id === opponent.id).condition.energy < opponent.condition.energy);
+  assert.deepEqual(storage.saved, after);
+});
+
 test('unreadable save is not silently replaced; reset is explicit', async () => {
   let resets = 0; let writes = 0;
   const storage = { async load() { throw new Error('incompatible save'); }, async save() { writes++; }, async reset() { resets++; } };

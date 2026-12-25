@@ -1,9 +1,9 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Dialog, IconButton, Portal, Text, TextInput } from 'react-native-paper';
 
-import { COUNTRIES, PLAYER_HOMETOWNS, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN, HERO_SKILL_TOTAL, getRemainingSkillPoints, type HeroInput } from '../game/core';
-import { colors, styles } from './styles';
+import { COUNTRIES, PLAYER_HOMETOWNS, HERO_AGE_MAX, HERO_AGE_MIN, HERO_SKILL_MAX, HERO_SKILL_MIN, HERO_SKILL_TOTAL, getRemainingSkillPoints, type HeroInput } from '../../game/core';
+import { colors, styles } from '../theme/styles';
 
 type Skill = keyof HeroInput['skills'];
 const skillNames: { key: Skill; label: string; description: string }[] = [
@@ -56,7 +56,7 @@ export function HeroForm({ busy, onCancel, onCreate }: {
         <Text style={styles.sectionTitle}>Player details</Text>
         <TextInput mode="outlined" label="Name" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} disabled={busy} />
         <TextInput mode="outlined" label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={2} disabled={busy} />
-        <Text style={styles.muted}>Starting age: {HERO_AGE_MIN}–{HERO_AGE_MAX}.</Text>
+        <Text style={styles.muted}>Starting age: {HERO_AGE_MIN}â€“{HERO_AGE_MAX}.</Text>
         <Button mode="outlined" icon="chevron-down" contentStyle={styles.buttonContent} disabled={busy} onPress={() => { setCountrySearch(''); setCountryPickerOpen(true); }} accessibilityLabel={`Country: ${country}. Change country`}>
           {country}
         </Button>

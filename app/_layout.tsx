@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { MD3DarkTheme, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '../ui/styles';
+import { colors } from '../ui/theme/styles';
 
 const theme = {
   ...MD3DarkTheme,

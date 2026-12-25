@@ -1,4 +1,4 @@
-// Presentation bands use the game's 0–1 scale; 1 belongs to the top band.
+﻿// Presentation bands use the game's 0â€“1 scale; 1 belongs to the top band.
 const statColors = [
   '#ff8fa3', '#ff9391', '#ff9d80', '#ffad79', '#ffc276',
   '#ead773', '#cddd75', '#a8dd79', '#7edc8e', '#65dda9',

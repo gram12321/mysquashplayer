@@ -1,4 +1,5 @@
-import type { Match, Tournament } from '../game/core';
+﻿import type { Career, Match, Tournament } from '../../game/core';
+import { formatGameDate } from './formatting';
 
 export type DrawParticipant =
   | { kind: 'player'; id: string }
@@ -35,3 +36,46 @@ export function getMatchSlots(tournament: Tournament, match: Match): DrawPartici
   if (roundIndex < 0) return [match.player1Id, match.player2Id].map(id => [id ? { kind: 'player', id } : { kind: 'pending' }]);
   return getMainDrawSlots(tournament, roundIndex, tournament.rounds[roundIndex].findIndex(item => item.id === match.id));
 }
+
+export function roundName(roundCount: number, index: number): string {
+  const remaining = 2 ** (roundCount - index);
+  return remaining === 2 ? 'Final' : remaining === 4 ? 'Semifinals' : remaining === 8 ? 'Quarterfinals' : `Round of ${remaining}`;
+}
+
+
+export function gameDay(day: number): string {
+  return formatGameDate(day);
+}
+
+
+export function allMatches(tournament: Tournament): Match[] {
+  return [...tournament.qualifyingRounds.flat(), ...tournament.rounds.flat()];
+}
+
+
+export function matchRoundName(tournament: Tournament, match: Match): string {
+  const qualifyingIndex = tournament.qualifyingRounds.findIndex((round) => round.some((item) => item.id === match.id));
+  return qualifyingIndex >= 0 ? `Qualifying round ${qualifyingIndex + 1}` : roundName(tournament.rounds.length, match.round - 1);
+}
+
+export const placementLabels: Record<string, string> = {
+  champion: 'Champion', finalist: 'Finalist', semifinalist: 'Semifinalist',
+  quarterfinalist: 'Quarterfinalist', roundOf16: 'Round of 16', roundOf32: 'Round of 32', firstRound: 'First round', qualifying: 'Qualifying',
+};
+
+
+export function playerName(career: Career, id: string | null): string {
+  return id ? career.players.find((player) => player.id === id)?.name ?? 'Unknown player' : 'To be decided';
+}
+
+
+export function participantName(career: Career, participant: DrawParticipant): string {
+  return participant.kind === 'player' ? playerName(career, participant.id)
+    : participant.kind === 'qualifier' ? 'Qualifier' : participant.kind === 'bye' ? 'Bye' : 'To be decided';
+}
+
+
+export function slotName(career: Career, slot: DrawParticipant[]): string {
+  return slot.map(participant => participantName(career, participant)).join(' or ');
+}
+

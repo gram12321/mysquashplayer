@@ -1,6 +1,7 @@
 import type { HeroInput } from '../players/PlayerTypes';
 import { applyTournamentMorale, createPlayers, recoverPlayerForDay } from '../players/playerOperations';
 import { createRandom } from '../random';
+import { simulateMatch } from '../matches/matchSimulation';
 import { getRankings } from '../rankings/rankingOperations';
 import { NPC_SIGNUP_DAILY_CAP, NPC_SIGNUP_NOISE, NPC_SIGNUP_THRESHOLD, PRIZE_WEIGHTS } from '../tournaments/TournamentConstants';
 import { admitTournament, createMainDraw, createSeason, playQualificationRound, playRound } from '../tournaments/tournamentOperations';
@@ -10,10 +11,23 @@ import type { Tournament } from '../tournaments/TournamentTypes';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
 import type { Career, CareerNotification } from './CareerTypes';
 
+export function playFriendlyMatch(career: Career, opponentId: string): Career {
+  const hero = career.players.find(player => player.id === career.heroId);
+  const opponent = career.players.find(player => player.id === opponentId);
+  if (!hero || !opponent || opponent.isHero) throw new Error('Choose a valid opponent.');
+  const random = createRandom(career.randomState);
+  const result = simulateMatch(hero, opponent, random);
+  const matchId = `friendly-${career.absoluteDay}-${career.friendlyMatches.length + 1}`;
+  const match = { id: matchId, round: 1, player1Id: hero.id, player2Id: opponent.id, winnerId: result.winnerId,
+    endEnergy: result.endEnergy, games: result.games, absoluteDay: career.absoluteDay };
+  return { ...career, randomState: random.getState(), friendlyMatches: [...career.friendlyMatches, match], players: career.players.map(player =>
+    player.id === hero.id ? result.player1 : player.id === opponent.id ? result.player2 : player) };
+}
+
 export function createCareer(input: HeroInput, seed: number): Career {
   const { players, randomState } = createPlayers(input, seed);
   return { players, randomState, heroId: 'hero', absoluteDay: 1, absoluteWeek: 1, season: 1, week: 1,
-    dayOfWeek: 1, tournaments: createSeason(1), notifications: [] };
+    dayOfWeek: 1, tournaments: createSeason(1), friendlyMatches: [], notifications: [] };
 }
 
 /** The draw day is followed by four consecutive match days. */

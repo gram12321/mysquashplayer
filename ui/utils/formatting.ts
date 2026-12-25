@@ -1,4 +1,4 @@
-/** Presentation formatting for values shown by the game. */
+﻿/** Presentation formatting for values shown by the game. */
 export function formatNumber(value: number, maximumFractionDigits = 0): string {
   return value.toLocaleString('de-DE', { maximumFractionDigits });
 }
@@ -9,7 +9,7 @@ export function formatMoney(value: number, fractionDigits = 0): string {
   });
 }
 
-import { GAME_START_DATE } from '../game/core/career/CareerConstants';
+import { GAME_START_DATE } from '../../game/core/career/CareerConstants';
 
 /** Convert the game's 1-based day counter to a real Gregorian date. */
 export function formatGameDate(day: number): string {

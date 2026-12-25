@@ -1,5 +1,10 @@
 import type { Player } from '../players/PlayerTypes';
 import type { Tournament } from '../tournaments/TournamentTypes';
+import type { Match } from '../matches/MatchTypes';
+
+export interface FriendlyMatchRecord extends Match {
+  absoluteDay: number;
+}
 
 export interface CareerNotification {
   id: string;
@@ -20,5 +25,6 @@ export interface Career {
   dayOfWeek: number;
   randomState: number;
   tournaments: Tournament[];
+  friendlyMatches: FriendlyMatchRecord[];
   notifications: CareerNotification[];
 }

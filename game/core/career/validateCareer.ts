@@ -310,6 +310,27 @@ export function validateCareer(value: unknown): Career {
     }
     else assert(tournament.championId === null && tournament.awards.length === 0);
   }
+  array(value.friendlyMatches);
+  const friendlyIds = new Set<string>();
+  for (const match of value.friendlyMatches) {
+    record(match); text(match.id); assert(!matchIds.has(match.id) && !friendlyIds.has(match.id)); friendlyIds.add(match.id);
+    whole(match.absoluteDay, 1, careerDay); whole(match.round, 1, 1);
+    playerId(match.player1Id, ids); playerId(match.player2Id, ids);
+    assert(match.player1Id !== match.player2Id);
+    playerId(match.winnerId, ids); assert(match.winnerId === match.player1Id || match.winnerId === match.player2Id);
+    record(match.endEnergy);
+    for (const energy of [match.endEnergy.player1, match.endEnergy.player2]) assert(typeof energy === 'number' && Number.isFinite(energy) && energy >= 0 && energy <= 1);
+    array(match.games); assert(match.games.length >= GAMES_TO_WIN && match.games.length <= 2 * GAMES_TO_WIN - 1);
+    let wins1 = 0; let wins2 = 0;
+    for (const game of match.games) {
+      record(game); whole(game.player1, 0, Number.MAX_SAFE_INTEGER); whole(game.player2, 0, Number.MAX_SAFE_INTEGER); array(game.points);
+      let score1 = 0; let score2 = 0;
+      for (const point of game.points) { assert(point === 1 || point === 2); if (point === 1) score1++; else score2++; }
+      assert(score1 === game.player1 && score2 === game.player2 && Math.max(score1, score2) >= POINTS_TO_WIN_GAME && Math.abs(score1 - score2) >= 2);
+      if (score1 > score2) wins1++; else wins2++;
+    }
+    assert((wins1 === GAMES_TO_WIN && match.winnerId === match.player1Id) || (wins2 === GAMES_TO_WIN && match.winnerId === match.player2Id));
+  }
   const notificationIds = new Set<string>();
   for (const item of value.notifications) {
     record(item); text(item.id); assert(!notificationIds.has(item.id)); notificationIds.add(item.id);
