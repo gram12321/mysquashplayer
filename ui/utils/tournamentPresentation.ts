@@ -1,4 +1,4 @@
-﻿import type { Career, Match, Tournament } from '../../game/core';
+﻿import { chooseNpcSignup, getNpcSignupOptions, getRankings, type Career, type Match, type Tournament } from '../../game/core';
 import { formatGameDate } from './formatting';
 
 export type DrawParticipant =
@@ -84,4 +84,18 @@ export function getMyTournaments(career: Career, tab: 'current' | 'upcoming'): T
   return career.tournaments
     .filter((tournament) => tournament.heroEntered && tournament.status === (tab === 'current' ? 'inProgress' : 'upcoming'))
     .sort((a, b) => a.startDay - b.startDay);
+}
+
+/** Events the hero would choose according to the same model used for NPC signups. */
+export function getHeroRelevantTournamentIds(career: Career): Set<string> {
+  const hero = career.players.find((player) => player.id === career.heroId);
+  if (!hero) return new Set();
+  const rankings = getRankings(career).map((entry) => entry.player.id);
+  const rank = rankings.indexOf(hero.id) + 1;
+  const options = getNpcSignupOptions(hero, career.tournaments, career.absoluteDay);
+  const choice = chooseNpcSignup(hero, rank, rankings, options);
+  return new Set([
+    ...(choice ? [choice.tournament.id] : []),
+    ...career.tournaments.filter(tournament => tournament.applications.includes(hero.id)).map(tournament => tournament.id),
+  ]);
 }

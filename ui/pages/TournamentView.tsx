@@ -31,8 +31,9 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
   }, [initialMatch, tournament.rounds, tournament.qualifyingRounds]);
   const awards = [...tournament.awards].sort((a, b) => b.points - a.points);
   const rankings = getRankings(career);
-  const signupOutlook = tournament.status === 'upcoming' && career.absoluteDay <= tournament.registrationCloseDay
-    ? expectedNpcSignups(career.players, rankings.map(entry => entry.player.id), tournament) : null;
+  const signupOutlook = tournament.status === 'upcoming' && career.absoluteDay >= tournament.registrationOpenDay
+    && career.absoluteDay <= tournament.registrationCloseDay
+    ? expectedNpcSignups(career.players, rankings.map(entry => entry.player.id), tournament, career.tournaments, career.absoluteDay) : null;
   const sortedApplications = [...tournament.applications].sort((a, b) => {
     const pa = career.players.find(p => p.id === a)!; const pb = career.players.find(p => p.id === b)!;
     const ra = rankings.find(r => r.player.id === a)?.rank ?? Number.MAX_SAFE_INTEGER;
@@ -108,7 +109,7 @@ export function TournamentView({ career, tournament, commands, onPlayer, initial
     </>)}
     {section === 'players' && signupOutlook && <View>
       <Text style={styles.sectionTitle}>Signup outlook</Text>
-      <Text style={styles.muted}>Players grouped by relative interest; signups are not guaranteed.</Text>
+      <Text style={styles.muted}>Eligible players who currently prefer this event; their choices may change as fields and conditions change.</Text>
       {(['Highly expected', 'Expected', 'Considering', 'Might sign up'] as const).map((label, index) => signupOutlook[index].length > 0 && <View key={label} style={styles.card}><Text style={styles.eyebrow}>{label}</Text>{signupOutlook[index].map(({ player }) => <Pressable key={player.id} onPress={() => onPlayer(player.id)} accessibilityRole="button" accessibilityLabel={`View ${player.name}, ${player.hometown}`} style={local.listRow}><View style={styles.grow}>{renderTournamentPlayer(player.id)}<Text style={styles.muted}>{player.hometown}</Text></View></Pressable>)}</View>)}
     </View>}
     {section === 'players' && <><View style={local.playerTableHeader}>{([['signup', 'Signup', local.tableCol], ['country', 'Country', local.tableCountry], ['name', 'Name', local.tableName], ['wr', 'WR', local.tableRank]] as const).map(([key, label, style]) => <Pressable key={key} onPress={() => sortPlayersBy(key)} accessibilityRole="button" accessibilityLabel={`Sort by ${label}${playerSort === key ? playerSortDescending ? ', descending' : ', ascending' : ''}`} style={style}><Text style={[local.tableHeaderText, playerSort === key && local.tableHeaderSelected]}>{label}{playerSort === key ? playerSortDescending ? ' ↓' : ' ↑' : ''}</Text></Pressable>)}</View>{sortedApplications.map((id) => { const player = career.players.find(p => p.id === id)!; const rank = rankings.find(r => r.player.id === id)?.rank; return <Pressable key={id} onPress={() => onPlayer(id)} accessibilityRole="button" accessibilityLabel={playerName(career, id)} style={local.playerTableRow}><Text numberOfLines={1} style={local.tableCol}>{gameDay(tournament.applicationDays[id])}</Text><Text numberOfLines={1} style={local.tableCountry}>{player.country}</Text><View style={local.tableName}>{renderTournamentPlayer(id, false)}</View><View style={local.tableRank}><Text numberOfLines={1} style={local.worldRankBadge}>{rank ? `WR #${rank}` : 'WR –'}</Text></View></Pressable>; })}</>}

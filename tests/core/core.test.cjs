@@ -60,7 +60,7 @@ test('missed entry and explicit withdrawal are distinct; future entries are allo
   career = core.setTournamentEntry(career, second.id, true);
   while (career.absoluteDay < first.registrationCloseDay) career = core.advanceDay(career);
   assert.equal(career.tournaments[0].heroEntered, null);
-  assert.ok(career.notifications.some(note => note.type === 'missedEntry'));
+  assert.ok(!career.notifications.some(note => note.type === 'missedEntry' && note.tournamentId === first.id));
   assert.equal(career.tournaments[1].heroEntered, true);
   assert.throws(() => core.setTournamentEntry(career, first.id, true));
   let withdrawn = core.createCareer(hero, 44);
@@ -70,6 +70,26 @@ test('missed entry and explicit withdrawal are distinct; future entries are allo
   assert.equal(withdrawn.tournaments[0].heroEntered, false);
   assert.ok(!withdrawn.notifications.some(note => note.type === 'missedEntry' && note.tournamentId === first.id));
   validate(career); validate(withdrawn);
+});
+
+test('missed-entry notices are limited to tournaments the hero would choose', () => {
+  let career = core.createCareer(hero, 44);
+  const lastCloseDay = Math.max(...career.tournaments.slice(0, 5).map(event => event.registrationCloseDay));
+  while (career.absoluteDay < lastCloseDay) {
+    const closeDay = career.absoluteDay + 1;
+    const closingToday = career.tournaments.filter(event => event.registrationCloseDay === closeDay && event.heroEntered === null);
+    const rankings = core.getRankings(career).map(entry => entry.player.id);
+    const heroPlayer = career.players.find(player => player.id === career.heroId);
+    const heroRank = rankings.indexOf(career.heroId) + 1;
+    const expected = closingToday.filter(event => {
+      const options = core.getNpcSignupOptions(heroPlayer, career.tournaments, closeDay);
+      return core.chooseNpcSignup(heroPlayer, heroRank, rankings, options)?.tournament.id === event.id;
+    }).map(event => event.id);
+    const after = core.advanceDay(career);
+    const actual = after.notifications.filter(note => note.type === 'missedEntry' && note.absoluteDay === after.absoluteDay).map(note => note.tournamentId);
+    assert.deepEqual(actual.sort(), expected.sort());
+    career = after;
+  }
 });
 
 test('time, tournaments, rankings and notices survive season rollover', () => {

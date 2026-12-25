@@ -1,14 +1,26 @@
-export const NPC_SIGNUP_WEIGHTS = { tier: 0.3, prize: 0.2, fee: 0.1, home: 0.1, prestige: 0.2, condition: 0.1 } as const;
-export const NPC_SIGNUP_NOISE = 0.25;
-export const NPC_SIGNUP_THRESHOLD = 0.5;
+export const NPC_SIGNUP_WEIGHTS = { tier: 0.62, prize: 0.11, fee: 0.07, home: 0.04, prestige: 0.06, field: 0.06, condition: 0.04 } as const;
+export const NPC_SIGNUP_NOISE = 0.05;
+export const NPC_SIGNUP_THRESHOLD = 0.62;
+export const NPC_SIGNUP_OUTLOOK_THRESHOLDS = [0.82, 0.72, 0.66, NPC_SIGNUP_THRESHOLD] as const;
 export const NPC_SIGNUP_DAILY_CAP = 8;
 export const NPC_SIGNUP_MODEL = {
-  platinumThreshold: 0.55, challengerThreshold: 0.25,
-  tierCenters: { Gold: 0.7, Silver: 0.55, Bronze: 0.4 },
-  tierWidths: { Gold: 0.15, Silver: 0.15, Bronze: 0.2 },
+  tierBands: {
+    'World Championships': { center: 0.98, width: 0.18 },
+    Diamond: { center: 0.94, width: 0.18 },
+    Platinum: { center: 0.83, width: 0.17 },
+    Gold: { center: 0.72, width: 0.15 },
+    Silver: { center: 0.6, width: 0.15 },
+    Bronze: { center: 0.48, width: 0.15 },
+    Copper: { center: 0.36, width: 0.14 },
+    'Challenger 15': { center: 0.29, width: 0.13 },
+    'Challenger 12': { center: 0.24, width: 0.12 },
+    'Challenger 9': { center: 0.19, width: 0.11 },
+    'Challenger 6': { center: 0.14, width: 0.1 },
+    'Challenger 3': { center: 0.09, width: 0.09 },
+  },
   prizeScale: { Diamond: 350000, Platinum: 220000, Gold: 120000, Silver: 90000, Bronze: 60000, Copper: 30000, 'World Championships': 700000, 'Challenger 3': 3000, 'Challenger 6': 6000, 'Challenger 9': 9000, 'Challenger 12': 12000, 'Challenger 15': 15000 },
-  feeCashFraction: 0.2, prestigeBaseWeight: 0.7, prestigeRankWeight: 0.3, prestigeMaximum: 10, entrantLimit: 8,
-  hometownBonus: 0.1,
+  feeCashFraction: 0.2, prestigeMaximum: 10, entrantLimit: 8,
+  hometownBonus: 0.08, topRankHometownMultiplier: 1.5,
 } as const;
 /** Reserve a free-event place for the hero when paid events are unaffordable. */
 export const FREE_EVENT_ACCESS_BALANCE = 100;

@@ -333,6 +333,12 @@ test('daily career advancement handles overlapping events, fees, prizes and dete
   }
   const events = career.tournaments.slice(0, 2);
   for (const event of events) {
+    if (event.status === 'cancelled') {
+      assert.ok(event.entrants.length < 2, `${event.id} cancels only without a viable field`);
+      assert.deepEqual(event.feesPaid, {});
+      assert.deepEqual(event.prizeAwards, {});
+      continue;
+    }
     assert.equal(event.status, 'completed', `${event.id} completed`);
     assert.ok(event.championId);
     assert.ok(Object.keys(event.prizeAwards).length > 0);
@@ -342,6 +348,7 @@ test('daily career advancement handles overlapping events, fees, prizes and dete
       assert.equal(after, beforeMoney.get(id) - event.feesPaid[id] + event.prizeAwards[id]);
     }
   }
+  assert.ok(events.some(event => event.status === 'completed'));
   assert.ok(!events[0].entrants.some(id => events[1].entrants.includes(id)), 'a player cannot enter both overlapping events');
 });
 

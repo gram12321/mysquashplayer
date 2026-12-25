@@ -3,9 +3,9 @@ import { applyTournamentMorale, createPlayers, recoverPlayerForDay } from '../pl
 import { createRandom } from '../random';
 import { simulateMatch } from '../matches/matchSimulation';
 import { getRankings } from '../rankings/rankingOperations';
-import { NPC_SIGNUP_DAILY_CAP, NPC_SIGNUP_NOISE, NPC_SIGNUP_THRESHOLD, PRIZE_WEIGHTS } from '../tournaments/TournamentConstants';
+import { NPC_SIGNUP_DAILY_CAP, PRIZE_WEIGHTS } from '../tournaments/TournamentConstants';
 import { admitTournament, createMainDraw, createSeason, playQualificationRound, playRound } from '../tournaments/tournamentOperations';
-import { npcAttractiveness } from '../tournaments/npcRegistration';
+import { chooseNpcSignup, getNpcSignupOptions, hasActiveTournamentCommitment } from '../tournaments/npcRegistration';
 import { createQualificationDraw, mainDrawCapacity, planQualification } from '../tournaments/qualificationOperations';
 import type { Tournament } from '../tournaments/TournamentTypes';
 import { DAYS_PER_WEEK, WEEKS_PER_SEASON } from './CareerConstants';
@@ -38,18 +38,6 @@ export function getTournamentDrawDay(tournament: Tournament): number {
 /** Show the just-completed event on its final day before moving on to the next one. */
 export function getNextTournament(career: Career): Tournament | null {
   return career.tournaments.filter(tournament => tournament.endDay >= career.absoluteDay).sort((a, b) => a.startDay - b.startDay)[0] ?? null;
-}
-
-/** An eliminated or rejected player may enter another event while it is open. */
-export function hasActiveTournamentCommitment(tournament: Tournament, playerId: string): boolean {
-  if (!tournament.applications.includes(playerId)) return false;
-  if (tournament.status === 'upcoming') return true;
-  if (tournament.status !== 'inProgress') return false;
-  if (tournament.waitlist.includes(playerId)) return tournament.rounds.length === 0;
-  if (!tournament.entrants.includes(playerId)) return false;
-  const losses = [...tournament.qualifyingRounds.flat(), ...tournament.rounds.flat()].some(match =>
-    match.winnerId !== null && match.winnerId !== playerId && (match.player1Id === playerId || match.player2Id === playerId));
-  return !losses;
 }
 
 /** Return the reason an application cannot be made, or null when it can. */
@@ -146,19 +134,15 @@ export function advanceDay(career: Career): Career {
   const messages: CareerNotification[] = [];
   let tournaments = next.tournaments.map(item => ({ ...item, applications: [...item.applications], applicationDays: { ...item.applicationDays } }));
   const signups = new Map<string, number>();
+  const rankingById = new Map(ranking.map((id, index) => [id, index + 1]));
   // NPCs evaluate competing options together, avoiding tournament-list ordering bias.
   for (const id of ranking) {
     const player = next.players.find(item => item.id === id);
     if (!player || player.isHero) continue;
-    const options = tournaments.filter(t => t.status === 'upcoming' && absoluteDay >= t.registrationOpenDay
-      && absoluteDay <= t.registrationCloseDay && player.balance >= t.entryFee && !t.applications.includes(id)
-      && (signups.get(t.id) ?? 0) < NPC_SIGNUP_DAILY_CAP
-      && !tournaments.some(other => other.id !== t.id && hasActiveTournamentCommitment(other, id)
-        && other.registrationCloseDay + 1 <= t.endDay && t.registrationCloseDay + 1 <= other.endDay));
-    const choices = options.map(t => ({ tournament: t, score: npcAttractiveness(player, ranking.indexOf(id) + 1, ranking, t)
-      + (random.next() * 2 - 1) * NPC_SIGNUP_NOISE })).sort((a, b) => b.score - a.score || (a.tournament.id < b.tournament.id ? -1 : a.tournament.id > b.tournament.id ? 1 : 0));
-    const choice = choices[0];
-    if (choice && choice.score >= NPC_SIGNUP_THRESHOLD) {
+    const options = getNpcSignupOptions(player, tournaments, absoluteDay)
+      .filter(tournament => (signups.get(tournament.id) ?? 0) < NPC_SIGNUP_DAILY_CAP);
+    const choice = chooseNpcSignup(player, rankingById.get(id) ?? 0, ranking, options);
+    if (choice) {
       choice.tournament.applications.push(id);
       choice.tournament.applicationDays[id] = absoluteDay;
       signups.set(choice.tournament.id, (signups.get(choice.tournament.id) ?? 0) + 1);
@@ -171,7 +155,13 @@ export function advanceDay(career: Career): Career {
       tournament = admitted.tournament;
       if (tournament.status === 'inProgress') tournament = createMainDraw(tournament, random);
       next = { ...next, players: admitted.players };
-      if (tournament.heroEntered === null) messages.push(notification('missedEntry', absoluteDay, tournament.id));
+      if (tournament.heroEntered === null) {
+        const hero = next.players.find(player => player.id === next.heroId);
+        const heroRank = rankingById.get(next.heroId) ?? 0;
+        const options = hero ? getNpcSignupOptions(hero, tournaments, absoluteDay) : [];
+        const choice = hero && heroRank > 0 ? chooseNpcSignup(hero, heroRank, ranking, options) : null;
+        if (choice?.tournament.id === tournament.id) messages.push(notification('missedEntry', absoluteDay, tournament.id));
+      }
       else if (tournament.heroEntered && tournament.status === 'cancelled') messages.push(notification('cancelled', absoluteDay, tournament.id));
       else if (tournament.heroEntered && tournament.entrants.includes(next.heroId)) {
         messages.push(notification('admitted', absoluteDay, tournament.id));
