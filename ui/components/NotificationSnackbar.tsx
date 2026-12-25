@@ -1,14 +1,14 @@
-import { StyleSheet } from 'react-native';
 import { Portal, Snackbar } from 'react-native-paper';
 import { notificationSnackbarStyles as styles } from '../theme/styles';
 
 interface NotificationSnackbarProps {
   count: number;
+  title: string;
   onDismiss: () => void;
   onView: () => void;
 }
 
-export function NotificationSnackbar({ count, onDismiss, onView }: NotificationSnackbarProps) {
+export function NotificationSnackbar({ count, title, onDismiss, onView }: NotificationSnackbarProps) {
   return (
     <Portal>
       <Snackbar
@@ -18,7 +18,7 @@ export function NotificationSnackbar({ count, onDismiss, onView }: NotificationS
         wrapperStyle={styles.wrapper}
         action={{ label: 'View', onPress: onView }}
       >
-        {count === 1 ? 'New tour update' : `${count} new tour updates`}
+        {count === 1 ? title : `${title} (+${count - 1} more)`}
       </Snackbar>
     </Portal>
   );

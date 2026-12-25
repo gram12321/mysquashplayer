@@ -13,6 +13,7 @@ import { PlayerView } from '../ui/pages/PlayerView';
 import { HeroForm } from '../ui/pages/CreatePlayer';
 import { NotificationSnackbar } from '../ui/components/NotificationSnackbar';
 import { useNotificationToast } from '../ui/components/useNotificationToast';
+import { filterNotifications } from '../ui/notificationPresentation';
 import { formatMoney, formatGameDate } from '../ui/utils/formatting';
 import { colors, styles } from '../ui/theme/styles';
 import { shellStyles as shell } from '../ui/theme/styles';
@@ -34,6 +35,7 @@ export default function Index() {
   const [dialog, setDialog] = useState<'replace' | 'reset' | 'admin-reset' | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
   const [cardPlayerId, setCardPlayerId] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const notificationToast = useNotificationToast(career);
   const adminAvailable = Platform.OS === 'web' && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   const route = routes[routes.length - 1];
@@ -47,6 +49,7 @@ export default function Index() {
   }
 
   useEffect(() => { void careerStore.getState().initialize(); }, []);
+  useEffect(() => { if (screen !== 'inbox') setShowArchived(false); }, [screen]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -164,10 +167,11 @@ export default function Index() {
         {status === 'ready' && career && screen === 'rankings' && <RankingsView career={career} onPlayer={openPlayer} />}
         {status === 'ready' && career && (screen === 'player' || screen === 'profile') && player && <PlayerView career={career} player={player} onMatch={openTournament} />}
         {status === 'ready' && career && screen === 'inbox' && <View style={styles.list}>
-          <View style={styles.between}><Text style={styles.sectionTitle}>Tour updates</Text>{unread > 0 && <Button disabled={busy} onPress={() => { void store.markAllNotificationsRead(); }}>Mark all read</Button>}</View>
-          <Text style={styles.muted}>Draws, your matches and tournament outcomes, newest first.</Text>
-          {career.notifications.length === 0 && <View style={styles.card}><Text style={styles.muted}>Your updates will appear here as your career progresses.</Text></View>}
-          {[...career.notifications].reverse().map((notification) => {
+          <View style={styles.between}><Text style={styles.sectionTitle}>{showArchived ? 'Archived updates' : 'Tour updates'}</Text>{unread > 0 && <Button disabled={busy} onPress={() => { void store.markAllNotificationsRead(); }}>Mark all read</Button>}</View>
+          <Text style={styles.muted}>Draws, your matches and tournament outcomes, newest first. Read updates move to the archive.</Text>
+          <Button mode="outlined" onPress={() => setShowArchived((current) => !current)} accessibilityLabel={showArchived ? 'Show new updates' : 'Show archived updates'}>{showArchived ? 'Show new updates' : 'Show archive'}</Button>
+          {filterNotifications(career.notifications, showArchived).length === 0 && <View style={styles.card}><Text style={styles.muted}>{showArchived ? 'No archived updates yet.' : 'No new updates.'}</Text></View>}
+          {filterNotifications(career.notifications, showArchived).map((notification) => {
             const event = career.tournaments.find((item) => item.id === notification.tournamentId);
             const match = event ? [...event.qualifyingRounds.flat(), ...event.rounds.flat()].find((item) => item.id === notification.matchId) : undefined;
             const heroWon = match?.winnerId === career.heroId;
@@ -220,6 +224,7 @@ export default function Index() {
       </Portal>
       <NotificationSnackbar
         count={notificationToast.count}
+        title={notificationToast.title}
         onDismiss={notificationToast.dismiss}
         onView={() => { notificationToast.dismiss(); setRoutes((current) => [...current, { screen: 'inbox' }]); }}
       />

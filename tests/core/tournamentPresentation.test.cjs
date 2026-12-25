@@ -7,7 +7,7 @@ require.extensions['.ts'] = (module, filename) => {
   const result = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   module._compile(result.outputText, filename);
 };
-const { getMatchSlots } = require('../../ui/tournamentPresentation.ts');
+const { getMatchSlots } = require('../../ui/utils/tournamentPresentation.ts');
 const player = id => ({ kind: 'player', id });
 const match = (id, player1Id, player2Id, winnerId = null) => ({ id, player1Id, player2Id, winnerId });
 
@@ -32,4 +32,19 @@ test('main draw masks unresolved qualifiers and uses the actual winner of a reso
   assert.deepEqual(getMatchSlots(tournament, qualifying), [[player('provisional')], [player('winner')]]);
   tournament.qualificationPaths = [['winner']];
   assert.deepEqual(getMatchSlots(tournament, main), [[player('direct')], [player('winner')]]);
+});
+
+test('my tournaments separates entered events by status in date order', () => {
+  const { getMyTournaments } = require('../../ui/utils/tournamentPresentation.ts');
+  const tournaments = [
+    { id: 'later', heroEntered: true, status: 'upcoming', startDay: 20 },
+    { id: 'active', heroEntered: true, status: 'inProgress', startDay: 2 },
+    { id: 'other', heroEntered: false, status: 'upcoming', startDay: 1 },
+    { id: 'earlier', heroEntered: true, status: 'upcoming', startDay: 10 },
+    { id: 'done', heroEntered: true, status: 'completed', startDay: 0 },
+  ];
+  const career = { tournaments };
+  assert.deepEqual(getMyTournaments(career, 'current').map(t => t.id), ['active']);
+  assert.deepEqual(getMyTournaments(career, 'upcoming').map(t => t.id), ['earlier', 'later']);
+  assert.deepEqual(tournaments.map(t => t.id), ['later', 'active', 'other', 'earlier', 'done']);
 });

@@ -79,3 +79,9 @@ export function slotName(career: Career, slot: DrawParticipant[]): string {
   return slot.map(participant => participantName(career, participant)).join(' or ');
 }
 
+
+export function getMyTournaments(career: Career, tab: 'current' | 'upcoming'): Tournament[] {
+  return career.tournaments
+    .filter((tournament) => tournament.heroEntered && tournament.status === (tab === 'current' ? 'inProgress' : 'upcoming'))
+    .sort((a, b) => a.startDay - b.startDay);
+}

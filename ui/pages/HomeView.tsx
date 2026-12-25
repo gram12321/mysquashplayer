@@ -1,12 +1,12 @@
 import { StatusBadge } from '../components/StatusBadge';
 import { Condition, LatestResults, NextRound, TournamentActions } from './TournamentSummary';
 import type { Commands } from '../utils/types';
-import { allMatches, gameDay, placementLabels, playerName } from '../utils/tournamentPresentation';
+import { gameDay, getMyTournaments, placementLabels, playerName } from '../utils/tournamentPresentation';
 import { localStyles as local } from '../theme/styles';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Button, Dialog, Portal, Text } from 'react-native-paper';
-import { getNextTournament, getRankings, type Career } from '../../game/core';
+import { Button, Chip, Dialog, Portal, Text } from 'react-native-paper';
+import { getRankings, type Career } from '../../game/core';
 import { colors, styles } from '../theme/styles';
 import { formatMoney, formatGameDate } from '../utils/formatting';
 import { MatchReport } from '../modals/MatchReport';
@@ -23,12 +23,11 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
     setFriendlyResult(career.friendlyMatches.at(-1) ?? null);
     setFriendlyResultPending(false);
   }, [career, friendlyResultPending]);
-  const current = getNextTournament(career);
+  const [tournamentTab, setTournamentTab] = useState<'current' | 'upcoming'>('current');
+  const myTournaments = getMyTournaments(career, tournamentTab);
   const hero = career.players.find((player) => player.id === career.heroId);
   const rank = getRankings(career).find((entry) => entry.player.id === career.heroId);
   if (!hero) return <Text style={styles.muted}>Career information is unavailable.</Text>;
-  const heroAward = current?.awards.find((award) => award.playerId === career.heroId);
-  const unread = career.notifications.filter((notification) => !notification.read).reverse();
   return <View style={styles.list}>
     <View style={styles.intro}>
       <Text style={styles.eyebrow}>{formatGameDate(career.absoluteDay)}</Text>
@@ -40,27 +39,15 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
     </View>
     <Button mode="contained" icon="tennis" buttonColor={colors.accent} textColor={colors.background} disabled={commands.busy} onPress={() => setFriendlyVisible(true)}>Play Friendly</Button>
     <Condition player={hero} compact />
-    {unread.length > 0 && <Pressable onPress={onInbox} disabled={!onInbox} accessibilityRole="button" accessibilityLabel={`View ${unread.length} unread updates`} style={styles.card}>
-      <View style={styles.between}><Text style={styles.eyebrow}>Latest updates</Text><Text style={styles.value}>{unread.length} unread</Text></View>
-      {unread.slice(0, 3).map((notification) => {
-        const event = career.tournaments.find((item) => item.id === notification.tournamentId);
-        const match = event ? allMatches(event).find((item) => item.id === notification.matchId) : undefined;
-        const title = notification.type === 'draw' ? 'Draw ready'
-          : notification.type === 'heroMatch' ? (!match?.winnerId ? 'Match result' : match.winnerId === career.heroId ? 'You won your match' : 'You lost your match')
-            : notification.type === 'missedEntry' ? 'Tournament entry missed'
-              : notification.type === 'admitted' ? 'Application accepted'
-                : notification.type === 'rejected' ? 'Application unsuccessful'
-                : notification.type === 'waitlisted' ? 'Placed on waitlist'
-                  : notification.type === 'fee' ? 'Entry fee charged'
-                    : notification.type === 'prize' ? `Prize money · ${formatMoney(event?.prizeAwards[career.heroId] ?? 0)}`
-                      : notification.type === 'cancelled' ? 'Tournament cancelled' : 'Tournament complete';
-        return <View key={notification.id} style={local.updateRow}><Text style={styles.value}>{title}</Text><Text style={styles.muted}>{event?.name ?? 'Tournament'}</Text></View>;
-      })}
-      {unread.length > 3 && <Text style={styles.muted}>+{unread.length - 3} more updates</Text>}
-      {onInbox && <Text style={styles.eyebrow}>Open inbox ›</Text>}
-    </Pressable>}
-    {current ? <View style={styles.card}>
-      <View style={styles.between}><Text style={styles.eyebrow}>{current.status === 'upcoming' ? 'Next tournament' : 'Current tournament'}</Text><StatusBadge tournament={current} /></View>
+    <View style={styles.list}>
+      <Text style={styles.sectionTitle}>My tournaments</Text>
+      <View style={styles.wrap} accessibilityRole="tablist">
+        {(['current', 'upcoming'] as const).map((tab) => <Chip key={tab} selected={tournamentTab === tab} onPress={() => setTournamentTab(tab)} accessibilityRole="tab" accessibilityState={{ selected: tournamentTab === tab }}>{tab === 'current' ? 'Current tournaments' : 'Upcoming tournaments'}</Chip>)}
+      </View>
+      {myTournaments.length === 0 ? <Text style={styles.muted}>{tournamentTab === 'current' ? 'You have no current tournaments.' : 'You have no upcoming tournaments.'}</Text> : myTournaments.map((current) => {
+        const heroAward = current.awards.find((award) => award.playerId === career.heroId);
+        return <View key={current.id} style={styles.card}>
+      <View style={styles.between}><Text style={styles.eyebrow}>{tournamentTab === 'current' ? 'Current tournament' : 'Upcoming tournament'}</Text><StatusBadge tournament={current} /></View>
       <Pressable onPress={() => onTournament(current.id)} accessibilityRole="button" accessibilityLabel={`Open ${current.name}`}><Text style={styles.sectionTitle}>{current.name} ›</Text></Pressable>
       <Text style={styles.muted}>{current.city}, {current.country} · {gameDay(current.startDay)}</Text>
       <Text style={styles.muted}>{current.tier} · {current.drawSize} draw · {gameDay(current.startDay)}–{gameDay(current.endDay)}</Text>
@@ -70,7 +57,9 @@ export function HomeView({ career, commands, onTournament, onPlayer, onInbox }: 
       <NextRound career={career} tournament={current} />
       <TournamentActions career={career} tournament={current} commands={commands} />
       <Button onPress={() => onTournament(current.id)}>View tournament</Button>
-    </View> : <View style={styles.card}><Text style={styles.eyebrow}>Tour period complete</Text><Text style={styles.muted}>Advance time to reach the next tour period.</Text></View>}
+    </View>;
+      })}
+    </View>
     <Portal><Dialog visible={friendlyVisible} onDismiss={() => setFriendlyVisible(false)}>
       <Dialog.Title>Choose an opponent</Dialog.Title>
       <Dialog.Content><ScrollView style={{ maxHeight: 360 }}>
